@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkinBox — Abra caixas</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7a1a'/%3E%3Cpath d='M7 12l9-5 9 5v9l-9 5-9-5z' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">Skin<b>Box</b></a>
+  <nav>
+    <a href="#/" data-nav="home">Caixas</a>
+    <a href="#/inventory" data-nav="inventory">Inventário</a>
+    <a href="#/fair" data-nav="fair">Provably Fair</a>
+  </nav>
+  <div class="right" id="authbar"></div>
+</header>
+<div class="ticker" id="ticker" aria-label="Drops recentes"></div>
+<main id="view"></main>
+<footer class="foot">
+  <p>+18 • Jogue com responsabilidade. Este é um software em fase de testes: veja o README antes de operar com dinheiro real. Não afiliado à Valve.</p>
+</footer>
+
+<div class="overlay" id="authOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button class="x" data-close aria-label="Fechar">×</button>
+    <h2 id="authTitle">Entrar</h2>
+    <div class="tabs">
+      <button type="button" data-tab="login" class="on">Entrar</button>
+      <button type="button" data-tab="register">Criar conta</button>
+    </div>
+    <form id="loginForm" autocomplete="on">
+      <label>E-mail ou usuário<input name="login" required autocomplete="username"></label>
+      <label>Senha<input name="password" type="password" required autocomplete="current-password"></label>
+      <p class="err" data-err></p>
+      <button class="btn big" type="submit">Entrar</button>
+    </form>
+    <form id="registerForm" hidden autocomplete="on">
+      <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
+      <label>Usuário<input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username"></label>
+      <label>Senha (mín. 8)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label>Data de nascimento<input name="birthdate" type="date" required></label>
+      <label class="chk"><input name="acceptTerms" type="checkbox" required> Tenho 18 anos ou mais e aceito os Termos de Uso e a Política de Privacidade.</label>
+      <p class="err" data-err></p>
+      <button class="btn big" type="submit">Criar conta</button>
+    </form>
+  </div>
+</div>
+
+<div class="overlay" id="modalOverlay" hidden>
+  <div class="modal wide" role="dialog" aria-modal="true">
+    <button class="x" data-close aria-label="Fechar">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
