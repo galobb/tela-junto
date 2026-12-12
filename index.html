@@ -1,184 +1,638 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="escuro" data-cor="roxo">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tela Junto</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>DashView</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c6cff'/%3E%3Cpath d='M7 9h18v11H7zM12 24h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-  * { box-sizing:border-box; }
-  [hidden] { display:none !important; }
-  body { margin:0; min-height:100vh; color:#eef0ff; font:15px system-ui, "Segoe UI", sans-serif;
-    background:radial-gradient(900px 500px at 15% -10%, #3b2a7a 0, transparent 60%), radial-gradient(800px 500px at 100% 110%, #0d5b73 0, transparent 60%), #0b0c14; background-attachment:fixed; }
-  input, button { font:inherit; border-radius:12px; border:1px solid #ffffff1f; padding:12px 16px; color:#eef0ff; }
-  input { background:#0006; outline:none; width:100%; }
-  input:focus { border-color:#8b7bff; box-shadow:0 0 0 3px #8b7bff40; }
-  button { background:#ffffff14; cursor:pointer; font-weight:600; transition:transform .15s, filter .15s; }
-  button:hover { transform:translateY(-1px); filter:brightness(1.2); }
-  button:disabled { opacity:.5; cursor:default; transform:none; }
-  button.principal { background:linear-gradient(135deg, #7c5cff, #24b8ff); border:0; }
-  button.perigo { background:linear-gradient(135deg, #ff4d6d, #ff7a45); border:0; }
-  .centro { min-height:100vh; display:grid; place-content:center; justify-items:center; padding:20px; }
-  .cartao { width:min(440px, 92vw); display:grid; gap:12px; padding:28px; background:#ffffff0d; border:1px solid #ffffff1a; border-radius:22px; box-shadow:0 20px 60px #0008; backdrop-filter:blur(14px); }
-  h1, h2 { margin:0; }
-  h1 { font-size:34px; background:linear-gradient(90deg, #a996ff, #4fd6ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  p { margin:0; color:#a7abc9; }
-  .erro { color:#ffc857; min-height:1.2em; }
-  #salas { display:grid; gap:8px; max-height:45vh; overflow:auto; }
-  .sala { display:flex; align-items:center; gap:12px; text-align:left; }
-  .sala small { display:block; color:#a7abc9; font-weight:400; }
-  .sala span:last-child { margin-left:auto; color:#46e6a0; }
-  #tSala { min-height:100vh; display:flex; flex-direction:column; }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:14px 20px; background:#0005; border-bottom:1px solid #ffffff14; }
-  header strong { font-size:18px; }
-  header .info { color:#a7abc9; margin-left:auto; }
-  #aviso { text-align:center; color:#ffc857; padding:6px; }
-  #palco { flex:1; padding:12px 20px 130px; display:grid; gap:16px; align-content:center; }
-  #pessoas { display:flex; flex-wrap:wrap; justify-content:center; gap:16px; }
-  .pessoa { width:190px; padding:20px 12px; display:grid; justify-items:center; gap:10px; background:#ffffff0d; border:1px solid #ffffff1a; border-radius:20px; }
-  .avatar { width:74px; height:74px; border-radius:50%; display:grid; place-items:center; font-size:30px; font-weight:700; }
-  .pessoa.vivo { border-color:#ff4d6d; box-shadow:0 0 24px #ff4d6d55; }
-  .selo { font-size:12px; color:#a7abc9; }
-  .vivo .selo { color:#ff6b85; font-weight:700; }
-  #telas { display:grid; gap:16px; grid-template-columns:repeat(auto-fit, minmax(min(480px, 100%), 1fr)); }
-  #telas:empty { display:none; }
-  .tela { background:#000; border:1px solid #ffffff26; border-radius:18px; overflow:hidden; box-shadow:0 12px 40px #0008; }
-  .tela video { width:100%; aspect-ratio:16/9; display:block; }
-  .tela div { display:flex; gap:10px; align-items:center; padding:8px 12px; background:#15172a; }
-  .tela div span { flex:1; font-weight:600; }
-  .tela input { width:100px; padding:0; }
-  .tela button { padding:6px 12px; }
-  #dock { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); display:flex; gap:12px; padding:12px; white-space:nowrap; background:#15172ae6; border:1px solid #ffffff26; border-radius:20px; box-shadow:0 16px 50px #000a; }
+/* ===== Tema ===== */
+:root { --bg:#0a0b11; --bg2:#10111b; --card:#151724; --card2:#1d2030; --borda:#ffffff14; --texto:#eceef7; --suave:#9599b2;
+  --acento:#7c6cff; --acento-fraco:#7c6cff26; --perigo:#e5484d; --ok:#3ecf8e; --alerta:#f5b942; --sombra:0 10px 30px #0006; }
+:root[data-cor="azul"] { --acento:#3b82f6; --acento-fraco:#3b82f626; }
+:root[data-tema="claro"] { --bg:#f3f4f9; --bg2:#fff; --card:#fff; --card2:#eceef6; --borda:#10122a1a; --texto:#171927; --suave:#5d6178; --sombra:0 10px 30px #1a1c3a1a; }
+
+/* ===== Base ===== */
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; min-height:100vh; color:var(--texto); font:15px/1.45 "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  background:radial-gradient(900px 500px at 50% -15%, var(--acento-fraco), transparent 70%), linear-gradient(180deg, var(--bg2), var(--bg)); background-attachment:fixed; }
+h1, h2, h3, p { margin:0; }
+h1 { font-size:30px; letter-spacing:-.02em; } h2 { font-size:21px; letter-spacing:-.01em; } h3 { font-size:16px; }
+.suave { color:var(--suave); }
+button, input, select { font:inherit; color:var(--texto); }
+button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 14px; border:1px solid var(--borda); border-radius:10px; background:var(--card2); cursor:pointer; font-weight:600; transition:background .15s, border-color .15s, transform .1s, filter .15s; }
+button:hover { border-color:var(--acento); }
+button:active { transform:scale(.97); }
+button:disabled { opacity:.5; cursor:default; }
+button.principal { background:var(--acento); border-color:transparent; color:#fff; }
+button.principal:hover { filter:brightness(1.12); }
+button.fantasma { background:transparent; }
+:focus-visible { outline:2px solid var(--acento); outline-offset:2px; }
+input[type=text], input:not([type]), select { width:100%; min-height:44px; padding:10px 12px; background:var(--bg); border:1px solid var(--borda); border-radius:10px; outline:none; }
+input:focus, select:focus { border-color:var(--acento); box-shadow:0 0 0 3px var(--acento-fraco); }
+input[type=range], input[type=checkbox] { accent-color:var(--acento); }
+.ic { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.erro { padding:10px 12px; border-radius:10px; color:var(--alerta); background:#f5b94217; border:1px solid #f5b94240; font-size:14px; }
+.erro:empty { display:none; }
+.marca { display:flex; align-items:center; gap:10px; font-weight:700; font-size:20px; letter-spacing:-.02em; }
+.logo { width:38px; height:38px; border-radius:11px; display:grid; place-items:center; background:var(--acento); color:#fff; }
+.logo .ic { width:22px; height:22px; }
+.avatar { width:40px; height:40px; flex:none; border-radius:50%; display:grid; place-items:center; font-weight:700; color:#fff; }
+.ponto { width:8px; height:8px; flex:none; border-radius:50%; background:var(--suave); }
+.ponto.online, .ponto.boa { background:var(--ok); } .ponto.conectando, .ponto.media { background:var(--alerta); } .ponto.offline, .ponto.ruim { background:var(--perigo); }
+.chip { display:inline-flex; align-items:center; gap:7px; padding:5px 10px; border-radius:99px; border:1px solid var(--borda); background:var(--card); font-size:13px; color:var(--suave); white-space:nowrap; }
+
+/* ===== Telas de fora da sala ===== */
+.pagina { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:28px 18px; animation:entrar .25s ease; }
+.coluna { width:min(420px, 100%); display:grid; gap:16px; }
+.larga { width:min(760px, 100%); display:grid; gap:18px; }
+.cartao { display:grid; gap:12px; padding:24px; background:var(--card); border:1px solid var(--borda); border-radius:18px; box-shadow:var(--sombra); }
+.centro { text-align:center; justify-items:center; }
+.passos { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; font-size:13px; text-align:center; color:var(--suave); }
+.passos div { display:grid; justify-items:center; gap:6px; }
+.passos .ic { width:22px; height:22px; color:var(--acento); }
+.demo { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px; border:1px solid var(--borda); border-radius:14px; background:var(--card); }
+.demo div { height:76px; border-radius:8px; background:var(--card2); position:relative; }
+.demo div::before { content:""; position:absolute; left:10px; top:12px; width:46%; height:6px; border-radius:6px; background:var(--acento); box-shadow:0 14px 0 var(--borda), 0 28px 0 var(--borda); }
+.demo div::after { content:""; position:absolute; right:8px; bottom:8px; width:18px; height:18px; border-radius:50%; background:var(--acento); opacity:.7; }
+.topo { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.topo .fim { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+.cards { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.cards .cartao { align-content:start; }
+.cards .cartao .logo { background:var(--acento-fraco); color:var(--acento); }
+
+/* ===== Lista de salas ===== */
+#salas { display:grid; gap:10px; }
+.sala { display:flex; align-items:center; gap:14px; padding:14px; background:var(--card); border:1px solid var(--borda); border-radius:14px; animation:entrar .25s ease; }
+.sala .info { min-width:0; flex:1; display:grid; }
+.sala b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sala small { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--suave); }
+.esqueleto { height:70px; border-radius:14px; background:linear-gradient(90deg, var(--card) 30%, var(--card2) 50%, var(--card) 70%); background-size:300% 100%; animation:brilho 1.2s infinite linear; }
+.vazio { display:grid; justify-items:center; gap:10px; padding:36px 20px; text-align:center; border:1px dashed var(--borda); border-radius:14px; color:var(--suave); }
+.vazio .ic { width:34px; height:34px; color:var(--acento); }
+.girando .ic { animation:girar 1s linear infinite; }
+
+/* ===== Sala ===== */
+#tSala { height:100vh; height:100dvh; display:flex; flex-direction:column; animation:entrar .3s ease; }
+header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--borda); }
+header h3 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:40vw; }
+header .fim { margin-left:auto; display:flex; gap:8px; }
+header button { min-height:34px; padding:5px 10px; font-size:13px; }
+#aviso { display:flex; align-items:center; gap:10px; margin:10px 16px 0; }
+#aviso span { flex:1; }
+#aviso button { min-height:28px; padding:2px 8px; }
+#corpo { flex:1; min-height:0; display:flex; }
+#palco { flex:1; min-width:0; overflow:auto; display:flex; flex-direction:column; gap:14px; padding:16px 16px 110px; }
+#telas { display:grid; gap:12px; margin:auto 0; grid-template-columns:repeat(var(--colunas, 1), minmax(0, 1fr)); }
+#telas:empty { display:none; }
+.tela { position:relative; min-width:0; background:#000; border:1px solid var(--borda); border-radius:14px; overflow:hidden; box-shadow:var(--sombra); animation:entrar .25s ease; }
+.tela video { width:100%; aspect-ratio:16/9; max-height:calc(100dvh - 260px); object-fit:contain; display:block; }
+.tela.saindo { animation:sair .2s ease forwards; }
+.selos { position:absolute; top:8px; left:8px; display:flex; gap:6px; pointer-events:none; }
+.selos span { padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700; color:#fff; background:#000a; }
+.selos .vivo { background:var(--perigo); }
+.selos span:empty { display:none; }
+.barra { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:8px; padding:24px 10px 8px; color:#fff; background:linear-gradient(transparent, #000d); }
+.barra .nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.barra button { min-height:32px; min-width:32px; padding:4px 8px; color:#fff; background:#0009; border-color:#ffffff26; }
+.barra input { width:90px; }
+.tela.cinema { position:fixed; inset:0; z-index:40; border:0; border-radius:0; animation:none; }
+.tela.cinema video { width:100%; height:100%; max-height:none; aspect-ratio:auto; }
+#semTela { margin:auto; width:min(420px, 100%); }
+#pessoas { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+#telas:empty ~ #pessoas { margin-bottom:auto; }
+#semTela:not([hidden]) { margin-bottom:0; }
+.pessoa { display:flex; align-items:center; gap:10px; min-width:160px; max-width:220px; padding:8px 14px 8px 8px; background:var(--card); border:1px solid var(--borda); border-radius:12px; animation:entrar .25s ease; }
+.pessoa div:nth-child(2) { min-width:0; display:grid; }
+.pessoa b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+.pessoa small { display:flex; align-items:center; gap:6px; color:var(--suave); font-size:12px; }
+.pessoa.aovivo { border-color:var(--perigo); }
+.pessoa.aovivo small { color:var(--perigo); font-weight:700; }
+
+/* ===== Painel lateral ===== */
+#lateral { width:320px; flex:none; display:flex; flex-direction:column; min-height:0; background:var(--card); border-left:1px solid var(--borda); animation:deslizar .2s ease; }
+.abas { display:flex; gap:6px; padding:10px; border-bottom:1px solid var(--borda); }
+.abas button { min-height:34px; flex:1; background:transparent; border-color:transparent; color:var(--suave); }
+.abas button.ativa { background:var(--acento-fraco); color:var(--texto); }
+.abas .fechar { flex:0; }
+#msgs, #listaPessoas { flex:1; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+.msg { overflow-wrap:anywhere; }
+.msg small { display:block; color:var(--suave); }
+.msg.minha { align-self:flex-end; max-width:90%; padding:7px 10px; border-radius:10px; background:var(--acento-fraco); }
+#fChat { display:flex; gap:8px; padding:10px 10px 100px; border-top:1px solid var(--borda); }
+#listaPessoas { padding-bottom:100px; }
+#listaPessoas .pessoa { max-width:none; }
+
+/* ===== Barra de controles ===== */
+#dock { position:fixed; z-index:30; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:8px; padding:8px; background:var(--card); border:1px solid var(--borda); border-radius:16px; box-shadow:0 14px 40px #0008; white-space:nowrap; }
+#dock button { position:relative; width:48px; height:48px; padding:0; border-radius:12px; }
+#dock button .ic { width:21px; height:21px; }
+#dock button::after { content:attr(data-dica); position:absolute; bottom:calc(100% + 12px); left:50%; transform:translateX(-50%); padding:5px 9px; border-radius:8px; font-size:12px; color:#fff; background:#05060a; opacity:0; pointer-events:none; transition:opacity .15s; }
+@media (hover:hover) { #dock button:hover::after, #dock button:focus-visible::after { opacity:1; } }
+#dock button.ligado { background:var(--acento-fraco); border-color:var(--acento); color:var(--acento); }
+#dock #compartilhar { width:64px; background:var(--acento); border-color:transparent; color:#fff; }
+#dock #compartilhar.transmitindo { background:var(--ok); color:#04241a; animation:pulsar 2s infinite; }
+#dock #sair { background:var(--perigo); border-color:transparent; color:#fff; margin-left:8px; }
+.contador { position:absolute; top:-5px; right:-5px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; display:grid; place-items:center; font-size:11px; background:var(--perigo); color:#fff; }
+
+/* ===== Janelas e notificações ===== */
+dialog { width:min(520px, 94vw); max-height:90vh; padding:22px; color:var(--texto); background:var(--card); border:1px solid var(--borda); border-radius:18px; box-shadow:var(--sombra); }
+dialog[open] { animation:entrar .18s ease; }
+dialog::backdrop { background:#0009; }
+dialog ul { padding-left:20px; }
+.acoes { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
+#dConfig .abas { padding:12px 0; }
+.painel { display:grid; gap:14px; padding-top:14px; min-height:260px; align-content:start; }
+.opcao { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.opcao small { display:block; color:var(--suave); }
+.opcao select, .opcao input[type=range] { width:160px; flex:none; }
+.opcao input[type=checkbox] { width:20px; height:20px; flex:none; }
+.opcao:has(:disabled) { opacity:.55; }
+#toasts { position:fixed; z-index:60; top:64px; right:12px; display:grid; gap:8px; justify-items:end; pointer-events:none; }
+#toasts div { max-width:min(320px, 90vw); padding:10px 14px; border-radius:12px; background:var(--card2); border:1px solid var(--borda); box-shadow:var(--sombra); animation:deslizar .2s ease; overflow-wrap:anywhere; }
+
+@keyframes entrar { from { opacity:0; transform:translateY(8px); } }
+@keyframes sair { to { opacity:0; transform:scale(.96); } }
+@keyframes deslizar { from { opacity:0; transform:translateX(20px); } }
+@keyframes brilho { to { background-position:-150% 0; } }
+@keyframes girar { to { transform:rotate(360deg); } }
+@keyframes pulsar { 50% { box-shadow:0 0 0 5px #3ecf8e33; } }
+.sem-anim *, .sem-anim *::after { animation:none !important; transition:none !important; }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+
+/* ===== Responsivo ===== */
+@media (max-width:900px) {
+  #telas { grid-template-columns:repeat(var(--colunas-medio, 1), minmax(0, 1fr)); }
+  #lateral { position:fixed; z-index:20; top:0; bottom:0; right:0; width:min(340px, 100%); box-shadow:var(--sombra); }
+}
+@media (max-width:600px) {
+  .cards { grid-template-columns:1fr; }
+  #telas { grid-template-columns:1fr; }
+  header { padding:8px 10px; gap:6px; }
+  header .rotulo { display:none; }
+  #palco { padding:10px 8px 100px; }
+  .pessoa { min-width:0; flex:1 1 140px; }
+  .barra input { display:none; }
+  #dock { gap:6px; padding:6px; }
+  #dock button, #dock #compartilhar { width:44px; height:44px; }
+  #dock #sair { margin-left:2px; }
+}
 </style>
 </head>
 <body>
 
-<section id="tNick" class="centro">
-  <form class="cartao" id="fNick">
-    <h1>Tela Junto</h1>
-    <p>Escolha seu nick para começar.</p>
-    <input id="nick" placeholder="Seu nick" maxlength="20" required autocomplete="off">
+<!-- ===== Tela inicial ===== -->
+<section id="tNick" class="pagina">
+  <div class="coluna centro">
+    <div class="marca"><span class="logo" data-ic="monitor"></span>DashView</div>
+    <h1>Sua tela, ao vivo com quem importa</h1>
+    <p class="suave">Crie uma sala, compartilhe sua tela e assista a de várias pessoas ao mesmo tempo, direto no navegador.</p>
+  </div>
+  <form class="coluna cartao" id="fNick">
+    <label for="nick"><b>Como quer ser chamado?</b></label>
+    <input id="nick" placeholder="Seu nickname" maxlength="20" required autocomplete="off">
     <button class="principal">Continuar</button>
-    <div class="erro" id="eNick"></div>
+    <div class="erro" id="eNick" role="alert"></div>
   </form>
-</section>
-
-<section id="tMenu" class="centro" hidden>
-  <div class="cartao">
-    <h2>Olá, <span id="ola"></span>!</h2>
-    <button class="principal" id="irCriar">➕ Criar uma sala</button>
-    <button id="irJuntar">🚪 Juntar-se a uma sala</button>
-    <button id="trocarNick">Trocar nick</button>
+  <div class="coluna">
+    <div class="demo" aria-hidden="true"><div></div><div></div></div>
+    <div class="passos">
+      <div><span data-ic="mais"></span>Crie ou escolha uma sala</div>
+      <div><span data-ic="cadeado"></span>Entre com o código</div>
+      <div><span data-ic="tela"></span>Compartilhe a tela</div>
+    </div>
   </div>
 </section>
 
-<section id="tCriar" class="centro" hidden>
-  <form class="cartao" id="fCriar">
+<!-- ===== Dashboard ===== -->
+<section id="tMenu" class="pagina" hidden>
+  <div class="larga">
+    <div class="topo">
+      <div class="avatar" id="meuAvatar"></div>
+      <div><h2 id="ola"></h2><span class="chip status"><i class="ponto"></i><span></span></span></div>
+      <div class="fim">
+        <button id="trocarNick" data-ic="editar">Alterar nickname</button>
+        <button class="abrirConfig" data-ic="ajustes">Configurações</button>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="cartao">
+        <span class="logo" data-ic="mais"></span>
+        <h2>Criar sala</h2>
+        <p class="suave">Escolha um nome e um código. A sala aparece na lista para seus amigos.</p>
+        <button class="principal" id="irCriar">Criar sala</button>
+      </div>
+      <div class="cartao">
+        <span class="logo" data-ic="pessoas"></span>
+        <h2>Entrar em uma sala</h2>
+        <p class="suave">Veja as salas online agora e entre usando o código.</p>
+        <button id="irJuntar" data-ic="busca">Procurar salas</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tCriar" class="pagina" hidden>
+  <form class="coluna cartao" id="fCriar">
     <h2>Criar sala</h2>
-    <input id="nomeSala" placeholder="Nome da sala" maxlength="30" required autocomplete="off">
-    <input id="codigoSala" placeholder="Código da sala (a senha para entrar)" maxlength="30" required autocomplete="off">
+    <label>Nome da sala<input id="nomeSala" placeholder="Ex.: Jogatina de sábado" maxlength="30" required autocomplete="off"></label>
+    <label>Código (a senha para entrar)<input id="codigoSala" placeholder="Invente um código" maxlength="30" required autocomplete="off"></label>
     <button class="principal" id="bCriar">Criar sala</button>
-    <button type="button" class="voltar">Voltar</button>
-    <div class="erro" id="eCriar"></div>
+    <button type="button" class="voltar fantasma">Voltar</button>
+    <div class="erro" id="eCriar" role="alert"></div>
   </form>
 </section>
 
-<section id="tJuntar" class="centro" hidden>
-  <div class="cartao">
-    <h2>Salas online</h2>
-    <div id="salas"></div>
-    <button id="atualizar">🔄 Atualizar lista</button>
-    <button class="voltar">Voltar</button>
+<section id="tJuntar" class="pagina" hidden>
+  <div class="coluna">
+    <div class="topo">
+      <button class="voltar fantasma" data-ic="voltar" aria-label="Voltar"></button>
+      <h2>Salas online</h2>
+      <div class="fim"><button id="atualizar" data-ic="atualizar">Atualizar</button></div>
+    </div>
+    <div id="salas" aria-live="polite"></div>
   </div>
 </section>
 
-<section id="tCodigo" class="centro" hidden>
-  <form class="cartao" id="fCodigo">
+<section id="tCodigo" class="pagina" hidden>
+  <form class="coluna cartao" id="fCodigo">
     <h2 id="tituloCodigo"></h2>
+    <p class="suave">Peça o código para quem criou a sala.</p>
     <input id="codigoEntrar" placeholder="Código da sala" maxlength="30" required autocomplete="off">
     <button class="principal" id="bEntrar">Entrar</button>
-    <button type="button" id="voltarLista">Voltar</button>
-    <div class="erro" id="eCodigo"></div>
+    <button type="button" id="voltarLista" class="fantasma">Voltar</button>
+    <div class="erro" id="eCodigo" role="alert"></div>
   </form>
 </section>
 
+<!-- ===== Sala ===== -->
 <section id="tSala" hidden>
   <header>
-    <strong id="titulo"></strong>
-    <span class="info" id="contagem"></span>
+    <span class="logo" data-ic="monitor"></span>
+    <h3 id="titulo"></h3>
+    <span class="chip" id="contagem"></span>
+    <span class="chip" id="qualidade"><i class="ponto"></i><span></span></span>
+    <div class="fim">
+      <button id="copiarCodigo" data-ic="copiar" title="Copiar código da sala"><span class="rotulo">Copiar código</span></button>
+      <button id="copiarConvite" data-ic="enviar" title="Copiar convite"><span class="rotulo">Convite</span></button>
+    </div>
   </header>
-  <div id="aviso"></div>
-  <div id="palco">
-    <div id="telas"></div>
-    <div id="pessoas"></div>
+  <div id="aviso" class="erro" hidden><span></span><button aria-label="Fechar aviso">✕</button></div>
+  <div id="corpo">
+    <div id="palco">
+      <div id="telas"></div>
+      <div id="semTela" class="vazio"><span data-ic="tela"></span><h3></h3><p></p></div>
+      <div id="pessoas"></div>
+    </div>
+    <aside id="lateral" hidden>
+      <div class="abas">
+        <button data-aba="chat">Chat</button>
+        <button data-aba="pessoas">Participantes</button>
+        <button class="fechar" id="fecharLateral" aria-label="Fechar painel">✕</button>
+      </div>
+      <div id="msgs" aria-live="polite"></div>
+      <form id="fChat"><input id="texto" placeholder="Mensagem" maxlength="500" autocomplete="off"><button class="principal" data-ic="enviar" aria-label="Enviar"></button></form>
+      <div id="listaPessoas"></div>
+    </aside>
   </div>
-  <div id="dock">
-    <button class="principal" id="compartilhar">🖥️ Compartilhar tela</button>
-    <button id="sair">Sair da sala</button>
-  </div>
+  <nav id="dock">
+    <button id="compartilhar" data-ic="tela" data-dica="Compartilhar tela"></button>
+    <button id="otimizar" data-ic="raio" data-dica="Otimizar transmissão"></button>
+    <button id="bChat" data-ic="chat" data-dica="Chat"><span class="contador" id="naoLidas" hidden></span></button>
+    <button id="bPessoas" data-ic="pessoas" data-dica="Participantes"></button>
+    <button class="abrirConfig" data-ic="ajustes" data-dica="Configurações"></button>
+    <button id="sair" data-ic="sair" data-dica="Sair da sala"></button>
+  </nav>
 </section>
+
+<!-- ===== Janelas ===== -->
+<dialog id="dOtimizar">
+  <h2>Otimizar transmissão</h2>
+  <ul>
+    <li><b>Pode usar mais memória RAM</b>, porque guarda um pouco do vídeo antes de mostrar.</li>
+    <li>As telas que você assiste ficam com cerca de meio segundo de atraso.</li>
+    <li>Sua tela vai em 720p, priorizando a fluidez (até 60 fps).</li>
+    <li>A prévia da sua própria tela é escondida para poupar o PC.</li>
+  </ul>
+  <p class="suave">Você pode desativar quando quiser.</p>
+  <form method="dialog" class="acoes">
+    <button value="">Cancelar</button>
+    <button value="sim" class="principal">Confirmar</button>
+  </form>
+</dialog>
+
+<dialog id="dConfig">
+  <h2>Configurações</h2>
+  <div class="abas">
+    <button type="button" data-painel="pTransmissao">Transmissão</button>
+    <button type="button" data-painel="pAparencia">Aparência</button>
+    <button type="button" data-painel="pAudio">Áudio</button>
+  </div>
+  <div class="painel" id="pTransmissao">
+    <label class="opcao"><span>Qualidade automática<small>Reduz a resolução quando há mais gente assistindo</small></span><input type="checkbox" data-pref="auto"></label>
+    <label class="opcao"><span>Resolução</span><select data-pref="res"><option value="540">540p</option><option value="720">720p</option><option value="1080">1080p</option></select></label>
+    <label class="opcao"><span>Limite de FPS</span><select data-pref="fps"><option value="15">15</option><option value="30">30</option><option value="60">60</option></select></label>
+    <label class="opcao"><span>Otimização de transmissão<small>720p, mais fluidez. Ao ligar, substitui as opções acima</small></span><input type="checkbox" id="cOtimizar"></label>
+  </div>
+  <div class="painel" id="pAparencia">
+    <label class="opcao"><span>Tema</span><select data-pref="tema"><option value="escuro">Escuro</option><option value="claro">Claro</option></select></label>
+    <label class="opcao"><span>Cor de destaque</span><select data-pref="cor"><option value="roxo">Roxo</option><option value="azul">Azul</option></select></label>
+    <label class="opcao"><span>Mostrar participantes abaixo das telas</span><input type="checkbox" data-pref="cards"></label>
+    <label class="opcao"><span>Mostrar a prévia da minha tela<small>Fica sempre escondida com a otimização ligada</small></span><input type="checkbox" data-pref="previa"></label>
+    <label class="opcao"><span>Reduzir animações</span><input type="checkbox" data-pref="semAnim"></label>
+  </div>
+  <div class="painel" id="pAudio">
+    <label class="opcao"><span>Volume geral</span><input type="range" min="0" max="1" step="0.05" data-pref="volume"></label>
+    <label class="opcao"><span>Silenciar todas as transmissões</span><input type="checkbox" data-pref="mudo"></label>
+    <label class="opcao"><span>Enviar o som do computador<small>Vale a partir do próximo compartilhamento</small></span><input type="checkbox" data-pref="somSistema"></label>
+    <label class="opcao"><span>Sons de notificação</span><input type="checkbox" data-pref="bipes"></label>
+  </div>
+  <form method="dialog" class="acoes"><button class="principal">Pronto</button></form>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
+// ===================== Utilidades =====================
 const $ = id => document.getElementById(id);
+const todos = seletor => document.querySelectorAll(seletor);
+
+const ICONES = {
+  monitor: 'M3 5h18v11H3z M9 20h6 M12 16v4',
+  tela: 'M3 5h18v12H3z M12 14V8 M9 11l3-3 3 3 M8 21h8',
+  parar: 'M3 5h18v12H3z M9 8h6v6H9z M8 21h8',
+  mais: 'M12 5v14 M5 12h14',
+  cadeado: 'M6 11h12v9H6z M9 11V8a3 3 0 0 1 6 0v3',
+  pessoas: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M3 20a6 6 0 0 1 12 0 M16 5a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 5',
+  busca: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4',
+  editar: 'M4 20h4L19 9l-4-4L4 16z',
+  ajustes: 'M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4',
+  atualizar: 'M20 11a8 8 0 1 0-2 6 M20 4v7h-7',
+  voltar: 'M15 5l-7 7 7 7',
+  copiar: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  enviar: 'M21 3L10 14 M21 3l-7 18-4-7-7-4z',
+  raio: 'M13 3L5 14h6l-1 7 9-12h-6z',
+  chat: 'M4 5h16v11H9l-5 4z',
+  sair: 'M14 4h5v16h-5 M10 8l-4 4 4 4 M6 12h9',
+  som: 'M4 10v4h4l5 4V6l-5 4z M16 9a4 4 0 0 1 0 6',
+  mudo: 'M4 10v4h4l5 4V6l-5 4z M16 9l5 6 M21 9l-5 6',
+  cinema: 'M3 6h18v12H3z M7 6v12 M17 6v12',
+  cheia: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5'
+};
+const icone = nome => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>`;
+const trocarIcone = (el, nome) => { el.querySelector('.ic')?.remove(); el.insertAdjacentHTML('afterbegin', icone(nome)); };
+todos('[data-ic]').forEach(el => trocarIcone(el, el.dataset.ic));
+todos('#dock button').forEach(b => b.setAttribute('aria-label', b.dataset.dica));
+
+function pintarAvatar(el, nick) {
+  const matiz = [...nick].reduce((s, c) => s + c.charCodeAt(0) * 37, 0) % 360;
+  el.textContent = nick[0]?.toUpperCase() || '?';
+  el.style.background = `hsl(${matiz} 55% 48%)`;
+}
+
+function guardar(chave, valor) { try { localStorage.setItem(chave, valor); } catch {} }
+function ler(chave) { try { return localStorage.getItem(chave); } catch { return null; } }
+
+// ===================== Estado =====================
 // Cada sala aberta ocupa uma "vaga" com nome fixo; é assim que a lista de salas online funciona sem servidor próprio.
+// (O nome interno foi mantido para as versões antigas e novas continuarem se enxergando.)
 const VAGA = 'telajunto-v2-8fk3q-vaga-';
 const TOTAL_VAGAS = 20;
 
 let eu = null, porta = null, sala = null, meuStream = null, salaEscolhida = null;
-let meuNick = '';
-const membros = new Map();   // id -> { conn, nick, vivo }
+let meuNick = '', naoLidas = 0, medidor = null, contexto = null;
+const membros = new Map();   // id -> { conn, nick, vivo, qual, novo }
 const enviando = new Map();  // id -> chamada com a minha tela
+const recebendo = new Map(); // id -> chamada com a tela de outra pessoa
 
+const prefs = { auto: false, res: '1080', fps: '60', tema: 'escuro', cor: 'roxo', cards: true, previa: true, semAnim: false, volume: 1, mudo: false, somSistema: true, bipes: true };
+try { Object.assign(prefs, JSON.parse(ler('dashview-prefs') || '{}')); } catch {}
+let otimizado = ler('otimizado') === 'sim';
+
+// ===================== Navegação e avisos =====================
 function tela(id) {
-  document.querySelectorAll('body > section').forEach(s => s.hidden = s.id !== id);
+  todos('body > section').forEach(s => s.hidden = s.id !== id);
 }
 
+function notificar(texto, comSom = true) {
+  const d = document.createElement('div');
+  d.textContent = texto;
+  $('toasts').append(d);
+  while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+  setTimeout(() => d.remove(), 3500);
+  if (comSom) bipe();
+}
+
+function bipe() {
+  if (!prefs.bipes) return;
+  try {
+    contexto ||= new AudioContext();
+    const o = contexto.createOscillator(), g = contexto.createGain();
+    o.frequency.value = 660;
+    g.gain.setValueAtTime(0.05, contexto.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, contexto.currentTime + 0.18);
+    o.connect(g).connect(contexto.destination);
+    o.start();
+    o.stop(contexto.currentTime + 0.2);
+  } catch {}
+}
+
+// aviso fixo da sala (problemas que precisam ser lidos)
+function alertar(texto) {
+  $('aviso').querySelector('span').textContent = texto;
+  $('aviso').hidden = !texto;
+}
+$('aviso').querySelector('button').onclick = () => alertar('');
+
+function conexao(estado) {
+  const texto = { online: 'Conectado', conectando: 'Conectando...', offline: 'Sem conexão' }[estado];
+  todos('.status').forEach(s => { s.querySelector('.ponto').className = 'ponto ' + estado; s.querySelector('span').textContent = texto; });
+  if (sala && estado !== 'online') mostrarQualidade(estado, texto);
+}
+
+function mostrarQualidade(classe, texto) {
+  $('qualidade').querySelector('.ponto').className = 'ponto ' + classe;
+  $('qualidade').querySelector('span').textContent = texto;
+}
+
+// ===================== Configurações =====================
+function aplicarPrefs() {
+  const raiz = document.documentElement;
+  raiz.dataset.tema = prefs.tema;
+  raiz.dataset.cor = prefs.cor;
+  raiz.classList.toggle('sem-anim', prefs.semAnim);
+  $('pessoas').hidden = !prefs.cards && !!document.querySelector('.tela:not(.saindo)');
+  todos('.tela').forEach(aplicarAudio);
+}
+
+function sincronizarConfig() {
+  todos('[data-pref]').forEach(c => {
+    if (c.type === 'checkbox') c.checked = prefs[c.dataset.pref];
+    else c.value = prefs[c.dataset.pref];
+  });
+  $('cOtimizar').checked = otimizado;
+  todos('[data-pref="auto"]').forEach(c => c.disabled = otimizado);
+  todos('[data-pref="res"], [data-pref="fps"]').forEach(c => c.disabled = otimizado || prefs.auto);
+}
+
+todos('[data-pref]').forEach(c => c.oninput = () => {
+  const chave = c.dataset.pref;
+  prefs[chave] = c.type === 'checkbox' ? c.checked : c.type === 'range' ? Number(c.value) : c.value;
+  guardar('dashview-prefs', JSON.stringify(prefs));
+  sincronizarConfig();
+  aplicarPrefs();
+  if (['auto', 'res', 'fps'].includes(chave)) reaplicarQualidade();
+  if (chave === 'previa') mostrarMinhaTela();
+});
+
+function abrirPainel(id) {
+  todos('.painel').forEach(p => p.hidden = p.id !== id);
+  todos('[data-painel]').forEach(b => b.classList.toggle('ativa', b.dataset.painel === id));
+}
+todos('[data-painel]').forEach(b => b.onclick = () => abrirPainel(b.dataset.painel));
+todos('.abrirConfig').forEach(b => b.onclick = () => { sincronizarConfig(); abrirPainel('pTransmissao'); $('dConfig').showModal(); });
+
+// ===================== Qualidade e otimização =====================
+function perfil() {
+  if (otimizado) return [720, 60];
+  if (!prefs.auto) return [Number(prefs.res), Number(prefs.fps)];
+  const assistindo = membros.size;
+  return assistindo <= 1 ? [1080, 30] : assistindo <= 3 ? [720, 30] : [540, 30];
+}
+function limites() {
+  const [altura, fps] = perfil();
+  return { width: { max: Math.round(altura * 16 / 9) }, height: { max: altura }, frameRate: { max: fps } };
+}
+function reaplicarQualidade() {
+  meuStream?.getVideoTracks()[0].applyConstraints(limites()).catch(() => {});
+  enviando.forEach(c => c.peerConnection && ajustarEnvio(c.peerConnection));
+}
+
+// H.264 costuma ser codificado pela placa de vídeo. Coloca ele no começo da oferta; sem H.264, nada muda.
+function h264Primeiro(sdp) {
+  return sdp.replace(/(m=video \S+ \S+) ([\d ]+)([\s\S]*)/, (tudo, inicio, lista, resto) => {
+    const h264 = new Set([...resto.matchAll(/a=rtpmap:(\d+) H264\//g)].map(m => m[1]));
+    const ids = lista.trim().split(' ');
+    return inicio + ' ' + [...ids.filter(i => h264.has(i)), ...ids.filter(i => !h264.has(i))].join(' ') + resto;
+  });
+}
+
+function ajustarEnvio(pc) {
+  const sender = pc.getSenders().find(s => s.track?.kind === 'video');
+  if (!sender) return;
+  const params = sender.getParameters();
+  if (!params.encodings?.length) return;
+  // otimizado: se apertar, perde nitidez em vez de travar. Resolução fixa: mantém a nitidez e, se apertar, perde fps.
+  params.degradationPreference = otimizado ? 'maintain-framerate' : prefs.auto ? 'balanced' : 'maintain-resolution';
+  const [altura, fps] = perfil();
+  const base = altura >= 1080 ? 8_000_000 : altura >= 720 ? 5_000_000 : 2_500_000;
+  params.encodings[0].maxBitrate = otimizado ? 4_000_000 : fps > 30 ? base * 1.5 : base; // 60 fps precisa de mais banda
+  sender.setParameters(params).catch(() => {});
+}
+
+// Guarda um pouco de vídeo e som antes de tocar, para esconder oscilações da internet.
+function ajustarRecepcao(chamada) {
+  chamada.peerConnection?.getReceivers().forEach(r => {
+    if ('jitterBufferTarget' in r) r.jitterBufferTarget = otimizado ? 500 : null;
+    else if ('playoutDelayHint' in r) r.playoutDelayHint = otimizado ? 0.5 : null;
+  });
+}
+
+function marcarOtimizar() {
+  $('otimizar').classList.toggle('ligado', otimizado);
+  $('otimizar').dataset.dica = otimizado ? 'Desativar otimização' : 'Otimizar transmissão';
+  $('otimizar').setAttribute('aria-label', $('otimizar').dataset.dica);
+}
+
+async function mudarOtimizacao(ligar) {
+  otimizado = ligar;
+  guardar('otimizado', ligar ? 'sim' : 'nao');
+  marcarOtimizar();
+  sincronizarConfig();
+  recebendo.forEach(ajustarRecepcao);
+  notificar(ligar ? 'Otimização ligada' : 'Otimização desligada', false);
+  if (!meuStream) return;
+  const video = meuStream.getVideoTracks()[0];
+  video.contentHint = ligar ? 'motion' : '';
+  await video.applyConstraints(limites()).catch(() => {});
+  if (!meuStream) return;
+  mostrarMinhaTela();
+  membros.forEach((_, id) => enviarPara(id)); // reconecta o envio com os novos ajustes
+}
+
+function pedirOtimizacao() {
+  $('dOtimizar').returnValue = '';
+  $('dOtimizar').showModal();
+}
+$('otimizar').onclick = () => otimizado ? mudarOtimizacao(false) : pedirOtimizacao();
+$('cOtimizar').onchange = () => {
+  if (!$('cOtimizar').checked) return mudarOtimizacao(false);
+  $('cOtimizar').checked = false; // só marca depois de confirmar
+  pedirOtimizacao();
+};
+$('dOtimizar').onclose = () => { if ($('dOtimizar').returnValue === 'sim') mudarOtimizacao(true); };
+
+// ===================== Entrada =====================
 // A pré-visualização (endereço "data:") não tem internet, captura de tela nem armazenamento.
 if (location.protocol === 'data:') {
-  $('eNick').textContent = 'Aqui é só uma pré-visualização e o app não funciona. Abra pelo arquivo "Abrir Tela Junto.bat" na pasta compartilhar-tela.';
+  $('eNick').textContent = 'Aqui é só uma pré-visualização e o app não funciona. Abra o site publicado ou o arquivo "Abrir DashView.bat".';
 }
-try { $('nick').value = localStorage.getItem('nick') || ''; } catch {}
+$('nick').value = ler('nick') || '';
 
 $('fNick').onsubmit = e => {
   e.preventDefault();
   meuNick = $('nick').value.trim();
   if (!meuNick) return;
-  if (!window.Peer) return $('eNick').textContent = 'Sem conexão: abra no Chrome ou Edge, com internet.';
-  localStorage.setItem('nick', meuNick);
+  if (!window.Peer) return $('eNick').textContent = 'Não foi possível conectar. Verifique a internet ou o bloqueador de anúncios e recarregue.';
+  guardar('nick', meuNick);
   $('ola').textContent = meuNick;
-  if (eu && !eu.destroyed) return tela('tMenu');
-  $('eNick').textContent = 'Conectando...';
-  eu = new Peer();
-  eu.on('open', () => { $('eNick').textContent = ''; if (!sala) tela('tMenu'); });
-  eu.on('connection', aceitar);
-  eu.on('call', receberTela);
-  eu.on('disconnected', () => setTimeout(() => eu.destroyed || eu.reconnect(), 2000));
-  eu.on('error', err => {
-    if (err.type === 'peer-unavailable') return; // vaga vazia ou pessoa que já saiu
-    const texto = 'Problema de conexão (' + err.type + '). Recarregue a página.';
-    $('eNick').textContent = texto;
-    $('aviso').textContent = texto;
-  });
+  pintarAvatar($('meuAvatar'), meuNick);
+  $('eNick').textContent = '';
+  tela('tMenu');
+  if (!eu || eu.destroyed) conectar();
 };
 
-$('irCriar').onclick = () => tela('tCriar');
+function conectar() {
+  conexao('conectando');
+  eu = new Peer();
+  eu.on('open', () => conexao('online'));
+  eu.on('connection', aceitar);
+  eu.on('call', receberTela);
+  eu.on('disconnected', () => {
+    conexao('conectando');
+    setTimeout(() => eu.destroyed || eu.reconnect(), 2000);
+  });
+  eu.on('error', err => {
+    if (err.type === 'peer-unavailable') return; // vaga vazia ou pessoa que já saiu
+    if (eu.destroyed || err.type === 'network') conexao('offline');
+    const texto = 'Problema de conexão (' + err.type + '). Se continuar, recarregue a página.';
+    sala ? alertar(texto) : notificar(texto, false);
+  });
+}
+
+$('irCriar').onclick = () => { $('eCriar').textContent = ''; tela('tCriar'); };
 $('irJuntar').onclick = () => { tela('tJuntar'); listarSalas(); };
 $('trocarNick').onclick = () => tela('tNick');
-$('atualizar').onclick = listarSalas;
-$('voltarLista').onclick = $('irJuntar').onclick;
-document.querySelectorAll('.voltar').forEach(b => b.onclick = () => tela('tMenu'));
+$('atualizar').onclick = () => listarSalas();
+$('voltarLista').onclick = () => $('irJuntar').click();
+todos('.voltar').forEach(b => b.onclick = () => tela('tMenu'));
 
-// ---------- criar sala ----------
+// ===================== Criar sala =====================
 $('fCriar').onsubmit = async e => {
   e.preventDefault();
   const nome = $('nomeSala').value.trim(), codigo = $('codigoSala').value.trim();
   if (!nome || !codigo) return;
   $('bCriar').disabled = true;
-  $('eCriar').textContent = 'Criando sala...';
+  $('bCriar').textContent = 'Criando sala...';
+  $('eCriar').textContent = '';
   sala = { nome, codigo, dono: meuNick };
   if (await abrirPorta()) entrarNaSala();
-  else { sala = null; $('eCriar').textContent = 'Não foi possível criar a sala. Verifique a internet.'; }
+  else { sala = null; $('eCriar').textContent = 'Não foi possível criar a sala. Verifique a internet e tente de novo.'; }
   $('bCriar').disabled = false;
+  $('bCriar').textContent = 'Criar sala';
 };
 
 // Ocupa a primeira vaga livre, para a sala aparecer na lista.
@@ -214,10 +668,11 @@ function atenderPorta(c) {
   });
 }
 
-// ---------- listar e entrar ----------
+// ===================== Listar e entrar =====================
 function perguntar(destino, mensagem, tempo) {
   return new Promise(ok => {
     const c = eu.connect(destino, { reliable: true });
+    if (!c) return ok(null);
     const fim = r => { clearTimeout(t); c.close(); ok(r); };
     const t = setTimeout(() => fim(null), tempo);
     c.on('open', () => c.send(mensagem));
@@ -225,88 +680,148 @@ function perguntar(destino, mensagem, tempo) {
   });
 }
 
+function estadoVazio(ic, titulo, texto) {
+  const d = document.createElement('div');
+  d.className = 'vazio';
+  d.innerHTML = icone(ic) + '<h3></h3><p></p>';
+  d.querySelector('h3').textContent = titulo;
+  d.querySelector('p').textContent = texto;
+  return d;
+}
+
 let busca = 0;
 async function listarSalas() {
   const minha = ++busca;
   const lista = $('salas');
-  lista.innerHTML = '<p>Procurando salas...</p>';
+  lista.innerHTML = '<div class="esqueleto"></div><div class="esqueleto"></div>';
+  $('atualizar').classList.add('girando');
+  for (let i = 0; i < 40 && !eu.open && !eu.destroyed; i++) await new Promise(r => setTimeout(r, 200));
+  if (minha !== busca) return;
+  if (!eu.open) {
+    $('atualizar').classList.remove('girando');
+    return lista.replaceChildren(estadoVazio('atualizar', 'Sem conexão', 'Não consegui falar com o serviço de salas. Verifique a internet, a VPN ou o bloqueador e clique em Atualizar.'));
+  }
   let achou = 0;
   await Promise.all(Array.from({ length: TOTAL_VAGAS }, async (_, i) => {
     const info = await perguntar(VAGA + i, { tipo: 'info' }, 6000);
     if (!info || minha !== busca) return;
-    if (!achou++) lista.innerHTML = '';
-    const b = document.createElement('button');
-    b.className = 'sala';
-    b.innerHTML = '<span>🎮</span><span><b></b><small></small></span><span></span>';
-    b.querySelector('b').textContent = info.nome;
-    b.querySelector('small').textContent = 'criada por ' + info.dono;
-    b.lastChild.textContent = '● ' + Number(info.pessoas) + ' online';
-    b.onclick = () => {
+    if (!achou++) lista.replaceChildren();
+    const d = document.createElement('article');
+    d.className = 'sala';
+    d.innerHTML = '<div class="avatar"></div><div class="info"><b></b><small><i class="ponto online"></i><span></span></small></div><button class="principal">Entrar</button>';
+    pintarAvatar(d.querySelector('.avatar'), String(info.nome));
+    d.querySelector('b').textContent = info.nome;
+    const n = Number(info.pessoas) || 1;
+    d.querySelector('small span').textContent = `Online · ${n} ${n === 1 ? 'participante' : 'participantes'} · criada por ${info.dono}`;
+    d.querySelector('button').onclick = () => {
       salaEscolhida = { vaga: VAGA + i, nome: String(info.nome), dono: String(info.dono) };
       $('tituloCodigo').textContent = 'Entrar em ' + info.nome;
       $('codigoEntrar').value = '';
       $('eCodigo').textContent = '';
       tela('tCodigo');
+      $('codigoEntrar').focus();
     };
-    lista.append(b);
+    lista.append(d);
   }));
-  if (!achou && minha === busca) lista.innerHTML = '<p>Nenhuma sala online agora. Clique em atualizar.</p>';
+  if (minha !== busca) return;
+  $('atualizar').classList.remove('girando');
+  if (!achou) lista.replaceChildren(estadoVazio('busca', 'Nenhuma sala online agora', 'Peça para um amigo criar uma sala ou crie a sua, depois clique em Atualizar.'));
 }
 
 $('fCodigo').onsubmit = async e => {
   e.preventDefault();
   const codigo = $('codigoEntrar').value.trim();
   $('bEntrar').disabled = true;
-  $('eCodigo').textContent = 'Entrando...';
+  $('bEntrar').textContent = 'Entrando...';
+  $('eCodigo').textContent = '';
   const r = await perguntar(salaEscolhida.vaga, { tipo: 'entrar', codigo }, 10000);
   $('bEntrar').disabled = false;
+  $('bEntrar').textContent = 'Entrar';
+  if ($('tCodigo').hidden) return; // a pessoa voltou enquanto esperava
   if (!r) return $('eCodigo').textContent = 'A sala não respondeu. Volte e atualize a lista.';
-  if (!r.ok) return $('eCodigo').textContent = 'Código errado.';
+  if (!r.ok) return $('eCodigo').textContent = 'Código errado. Confira com quem criou a sala.';
   sala = { nome: salaEscolhida.nome, codigo, dono: salaEscolhida.dono };
   entrarNaSala();
-  r.ids.forEach(id => registrar(eu.connect(id, { reliable: true, metadata: { codigo } })));
+  r.ids.forEach(id => {
+    const c = eu.connect(id, { reliable: true, metadata: { codigo } });
+    if (c) registrar(c, false);
+  });
+  const minhaSala = sala;
   setTimeout(() => {
-    if (sala && !membros.size) $('aviso').textContent = 'Não consegui conectar com as outras pessoas. A rede (firewall, VPN ou antivírus) pode estar bloqueando.';
+    if (sala === minhaSala && !membros.size) alertar('Não consegui conectar com as outras pessoas. A rede (firewall, VPN ou antivírus) pode estar bloqueando.');
   }, 15000);
 };
 
 function entrarNaSala() {
-  $('titulo').textContent = '🎮 ' + sala.nome;
-  $('aviso').textContent = '';
+  $('titulo').textContent = sala.nome;
+  alertar('');
+  $('msgs').replaceChildren(Object.assign(document.createElement('p'), { className: 'suave', textContent: 'As mensagens aparecem a partir de quando você entra e somem ao sair.' }));
+  naoLidas = 0;
+  contarNaoLidas();
+  $('lateral').hidden = true;
+  marcarPainel();
+  mostrarQualidade(eu.open ? 'online' : 'conectando', eu.open ? 'Conectado' : 'Conectando...');
   tela('tSala');
   desenhar();
+  ajustarPalco();
+  medidor = setInterval(medir, 3000);
 }
 
-// ---------- pessoas ----------
+// ===================== Pessoas =====================
 function aceitar(conn) {
   if (!sala || conn.metadata?.codigo !== sala.codigo) return conn.on('open', () => conn.close());
-  registrar(conn);
+  registrar(conn, true);
 }
 
-function registrar(conn) {
+// novo = a pessoa chegou depois de mim (gera notificação)
+function registrar(conn, novo) {
+  const atual = () => membros.get(conn.peer)?.conn === conn;
   conn.on('open', () => {
-    membros.set(conn.peer, { conn, nick: '...', vivo: false });
+    if (!sala) return conn.close();
+    membros.set(conn.peer, { conn, nick: '...', vivo: false, novo });
     conn.send({ tipo: 'ola', nick: meuNick });
     if (meuStream) enviarPara(conn.peer);
-    $('aviso').textContent = '';
+    reaplicarQualidade();
+    alertar('');
     desenhar();
   });
   conn.on('data', msg => {
+    if (!atual() || !msg) return;
     const m = membros.get(conn.peer);
-    if (!m || !msg) return;
-    if (msg.tipo === 'ola') m.nick = String(msg.nick).slice(0, 20);
-    if (msg.tipo === 'parou') { m.vivo = false; removerTela(conn.peer); }
+    if (msg.tipo === 'ola') {
+      const primeira = m.nick === '...';
+      m.nick = String(msg.nick).slice(0, 20);
+      if (primeira && m.novo) notificar(m.nick + ' entrou na sala');
+    }
+    if (msg.tipo === 'parou') {
+      if (m.vivo) notificar(m.nick + ' parou de compartilhar', false);
+      m.vivo = false;
+      fecharRecebida(conn.peer);
+      removerTela(conn.peer);
+    }
+    if (msg.tipo === 'chat') receberMensagem(m.nick, String(msg.texto).slice(0, 500));
     if (msg.tipo === 'saiu') return saiu(conn.peer);
     desenhar();
   });
-  conn.on('close', () => saiu(conn.peer));
+  conn.on('close', () => { if (atual()) saiu(conn.peer); });
+}
+
+function fecharRecebida(id) {
+  const chamada = recebendo.get(id);
+  recebendo.delete(id);
+  chamada?.close();
 }
 
 function saiu(id) {
-  if (!membros.delete(id)) return;
+  const m = membros.get(id);
+  if (!m) return;
+  membros.delete(id);
   enviando.get(id)?.close();
   enviando.delete(id);
+  fecharRecebida(id);
   removerTela(id);
+  notificar(m.nick + ' saiu da sala');
+  reaplicarQualidade();
   desenhar();
   // se o dono saiu, uma das pessoas mantém a sala na lista
   setTimeout(async () => {
@@ -321,93 +836,272 @@ async function perguntarSeAberta() {
   return respostas.some(r => r && r.nome === sala?.nome && r.dono === sala?.dono);
 }
 
-function desenhar() {
-  const todos = [{ id: eu.id, nick: meuNick + ' (você)', vivo: !!meuStream }, ...[...membros].map(([id, m]) => ({ id, ...m }))];
-  $('contagem').textContent = '● ' + todos.length + ' na sala';
-  $('pessoas').replaceChildren(...todos.map(p => {
-    const d = document.createElement('div');
-    d.className = 'pessoa' + (p.vivo ? ' vivo' : '');
-    d.innerHTML = '<div class="avatar"></div><b></b><span class="selo"></span>';
-    const cor = [...p.nick].reduce((s, c) => s + c.charCodeAt(0) * 37, 0) % 360;
-    d.firstChild.textContent = p.nick[0]?.toUpperCase() || '?';
-    d.firstChild.style.background = `linear-gradient(135deg, hsl(${cor} 80% 60%), hsl(${cor + 60} 80% 45%))`;
-    d.querySelector('b').textContent = p.nick;
-    d.querySelector('.selo').textContent = p.vivo ? '● AO VIVO' : 'na sala';
-    const rotulo = document.querySelector(`#tela-${CSS.escape(p.id)} span`);
-    if (rotulo) rotulo.textContent = p.nick;
-    return d;
-  }));
+function listaDePessoas() {
+  return [{ id: eu.id, nick: meuNick, eu: true, vivo: !!meuStream }, ...[...membros].map(([id, m]) => ({ id, ...m }))];
 }
 
-// ---------- tela ----------
+// Atualiza os cartões sem recriar os que já existem (a animação só toca para quem chega).
+function preencherPessoas(caixa, pessoas) {
+  const atuais = new Map([...caixa.children].map(c => [c.dataset.id, c]));
+  pessoas.forEach(p => {
+    let d = atuais.get(p.id);
+    atuais.delete(p.id);
+    if (!d) {
+      d = document.createElement('div');
+      d.dataset.id = p.id;
+      d.innerHTML = '<div class="avatar"></div><div><b></b><small><i class="ponto"></i><span></span></small></div>';
+      caixa.append(d);
+    }
+    d.className = 'pessoa' + (p.vivo ? ' aovivo' : '');
+    pintarAvatar(d.querySelector('.avatar'), p.nick);
+    d.querySelector('b').textContent = p.nick + (p.eu ? ' (você)' : '');
+    d.querySelector('.ponto').className = 'ponto ' + (p.eu ? 'online' : p.qual || 'conectando');
+    d.querySelector('small span').textContent = p.vivo ? 'AO VIVO' : 'na sala';
+  });
+  atuais.forEach(c => c.remove());
+}
+
+function desenhar() {
+  if (!sala) return;
+  const pessoas = listaDePessoas();
+  $('contagem').textContent = pessoas.length + (pessoas.length === 1 ? ' participante' : ' participantes');
+  preencherPessoas($('pessoas'), pessoas);
+  preencherPessoas($('listaPessoas'), pessoas);
+  pessoas.forEach(p => {
+    const nome = document.querySelector(`#tela-${CSS.escape(p.id)} .nome`);
+    if (nome) nome.textContent = p.nick + (p.eu ? ' (você)' : '');
+  });
+  const semTela = $('semTela');
+  semTela.querySelector('h3').textContent = meuStream ? 'Você está compartilhando' : 'Ninguém está compartilhando ainda';
+  semTela.querySelector('p').textContent = meuStream ? 'A prévia está escondida para poupar o seu PC.' : 'Clique no botão de tela, na barra abaixo, para começar.';
+}
+
+// ===================== Painel lateral e chat =====================
+let aba = 'chat';
+function marcarPainel() {
+  const aberto = !$('lateral').hidden;
+  todos('[data-aba]').forEach(b => b.classList.toggle('ativa', b.dataset.aba === aba));
+  $('msgs').hidden = $('fChat').hidden = aba !== 'chat';
+  $('listaPessoas').hidden = aba !== 'pessoas';
+  $('bChat').classList.toggle('ligado', aberto && aba === 'chat');
+  $('bPessoas').classList.toggle('ligado', aberto && aba === 'pessoas');
+  if (aberto && aba === 'chat') { naoLidas = 0; contarNaoLidas(); }
+}
+function abrirLateral(nova) {
+  $('lateral').hidden = !$('lateral').hidden && aba === nova;
+  aba = nova;
+  marcarPainel();
+  if (!$('lateral').hidden && nova === 'chat') $('texto').focus();
+}
+$('bChat').onclick = () => abrirLateral('chat');
+$('bPessoas').onclick = () => abrirLateral('pessoas');
+$('fecharLateral').onclick = () => { $('lateral').hidden = true; marcarPainel(); };
+todos('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; marcarPainel(); });
+
+function contarNaoLidas() {
+  $('naoLidas').hidden = !naoLidas;
+  $('naoLidas').textContent = naoLidas > 9 ? '9+' : naoLidas;
+}
+
+function escreverMensagem(nick, texto, minha) {
+  const d = document.createElement('div');
+  d.className = 'msg' + (minha ? ' minha' : '');
+  d.innerHTML = '<small></small><span></span>';
+  d.querySelector('small').textContent = `${nick} · ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  d.querySelector('span').textContent = texto;
+  $('msgs').append(d);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+
+function receberMensagem(nick, texto) {
+  escreverMensagem(nick, texto, false);
+  if ($('lateral').hidden || aba !== 'chat') {
+    naoLidas++;
+    contarNaoLidas();
+    notificar(`${nick}: ${texto.slice(0, 80)}`);
+  }
+}
+
+$('fChat').onsubmit = e => {
+  e.preventDefault();
+  const texto = $('texto').value.trim();
+  if (!texto) return;
+  membros.forEach(m => m.conn.send({ tipo: 'chat', texto }));
+  escreverMensagem('Você', texto, true);
+  $('texto').value = '';
+};
+
+// ===================== Copiar =====================
+async function copiar(texto, oque) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    notificar(oque + ' copiado', false);
+  } catch {
+    prompt('Copie o texto abaixo:', texto);
+  }
+}
+$('copiarCodigo').onclick = () => copiar(sala.codigo, 'Código');
+$('copiarConvite').onclick = () => copiar(
+  [`Entra na minha sala do DashView: "${sala.nome}"`, `Código: ${sala.codigo}`, location.protocol.startsWith('http') ? location.origin + location.pathname : ''].filter(Boolean).join('\n'),
+  'Convite');
+
+// ===================== Transmissão =====================
 function enviarPara(id) {
   enviando.get(id)?.close();
-  const chamada = eu.call(id, meuStream, { metadata: { codigo: sala.codigo } });
+  const opcoes = { metadata: { codigo: sala.codigo } };
+  if (otimizado) opcoes.sdpTransform = h264Primeiro;
+  const chamada = eu.call(id, meuStream, opcoes);
+  if (!chamada) return;
   enviando.set(id, chamada);
   const pc = chamada.peerConnection;
   pc?.addEventListener('connectionstatechange', () => {
-    if (pc.connectionState === 'failed') $('aviso').textContent = 'A transmissão falhou para uma pessoa. A rede pode estar bloqueando.';
+    if (pc.connectionState === 'failed') alertar('A transmissão falhou para uma pessoa. A rede pode estar bloqueando.');
   });
+  if (!pc) return;
+  // os limites de envio só podem ser ajustados depois que a outra pessoa responde
+  pc.addEventListener('signalingstatechange', () => { if (pc.signalingState === 'stable') ajustarEnvio(pc); });
 }
 
 function receberTela(chamada) {
   if (!sala || chamada.metadata?.codigo !== sala.codigo) return chamada.close();
+  const anterior = recebendo.get(chamada.peer);
   chamada.answer();
+  recebendo.set(chamada.peer, chamada);
+  anterior?.close();
   chamada.on('stream', stream => {
+    if (!sala || recebendo.get(chamada.peer) !== chamada) return;
+    ajustarRecepcao(chamada);
     const m = membros.get(chamada.peer);
-    if (m) m.vivo = true;
+    if (m && !m.vivo) { m.vivo = true; notificar((m.nick === '...' ? 'Alguém' : m.nick) + ' começou a compartilhar'); }
     mostrarTela(chamada.peer, m?.nick || '...', stream, false);
     desenhar();
   });
 }
 
+// ===================== Vídeos =====================
 function mostrarTela(id, nome, stream, minha) {
   let caixa = $('tela-' + id);
   if (!caixa) {
     caixa = document.createElement('article');
     caixa.className = 'tela';
     caixa.id = 'tela-' + id;
-    caixa.innerHTML = '<video autoplay playsinline></video><div><span></span><input type="range" min="0" max="1" step="0.05" value="1" title="Volume"><button>Tela cheia</button></div>';
+    caixa.innerHTML = `<video autoplay playsinline></video>
+      <div class="selos"><span class="vivo">AO VIVO</span><span class="qual"></span></div>
+      <div class="barra"><span class="nome"></span>
+        <button class="som" title="Ligar ou desligar o som"></button>
+        <input type="range" min="0" max="1" step="0.05" value="1" title="Volume" aria-label="Volume">
+        <button class="cine" title="Modo cinema (Esc para sair)">${icone('cinema')}</button>
+        <button class="cheia" title="Tela cheia">${icone('cheia')}</button>
+      </div>`;
     const video = caixa.querySelector('video');
     const volume = caixa.querySelector('input');
-    volume.hidden = minha;
-    volume.oninput = () => { video.muted = false; video.volume = volume.value; };
-    caixa.querySelector('button').onclick = () => video.requestFullscreen();
+    const som = caixa.querySelector('.som');
+    caixa.dataset.minha = minha ? 'sim' : '';
+    video.onvolumechange = () => trocarIcone(som, video.muted || video.volume === 0 ? 'mudo' : 'som');
+    volume.hidden = som.hidden = minha;
+    volume.oninput = () => { video.muted = false; aplicarVolume(caixa); };
+    som.onclick = () => { video.muted = !video.muted; };
+    caixa.querySelector('.cine').onclick = () => cinema(caixa);
+    video.ondblclick = () => cinema(caixa);
+    caixa.querySelector('.cheia').onclick = () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (caixa.requestFullscreen) caixa.requestFullscreen();
+      else video.webkitEnterFullscreen?.(); // iPhone
+    };
+    trocarIcone(som, 'som');
     $('telas').append(caixa);
   }
-  caixa.querySelector('span').textContent = nome;
+  caixa.querySelector('.nome').textContent = nome;
   const video = caixa.querySelector('video');
   if (video.srcObject !== stream) {
-    video.muted = minha;
     video.srcObject = stream;
+    aplicarAudio(caixa);
     video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
   }
+  ajustarPalco();
 }
 
-function removerTela(id) { $('tela-' + id)?.remove(); }
+function aplicarVolume(caixa) {
+  caixa.querySelector('video').volume = caixa.querySelector('input').value * prefs.volume;
+}
+function aplicarAudio(caixa) {
+  const video = caixa.querySelector('video');
+  video.muted = !!caixa.dataset.minha || prefs.mudo;
+  aplicarVolume(caixa);
+}
+
+function removerTela(id) {
+  const caixa = $('tela-' + id);
+  if (!caixa) return;
+  caixa.removeAttribute('id');
+  if (caixa.classList.contains('cinema')) sairCinema();
+  caixa.classList.add('saindo');
+  setTimeout(() => { caixa.remove(); ajustarPalco(); }, 200);
+  ajustarPalco();
+}
+
+// Organiza a grade conforme a quantidade de telas.
+function ajustarPalco() {
+  const n = document.querySelectorAll('.tela:not(.saindo)').length;
+  $('telas').style.setProperty('--colunas', n <= 1 ? 1 : n <= 4 ? 2 : 3);
+  $('telas').style.setProperty('--colunas-medio', n <= 2 ? 1 : 2);
+  $('semTela').hidden = n > 0;
+  $('pessoas').hidden = !prefs.cards && n > 0;
+}
+
+function cinema(caixa) {
+  const entrando = !caixa.classList.contains('cinema');
+  sairCinema();
+  if (entrando) caixa.classList.add('cinema');
+  $('dock').hidden = entrando;
+  if (entrando) notificar('Modo cinema: aperte Esc para sair', false);
+}
+function sairCinema() {
+  todos('.tela.cinema').forEach(c => c.classList.remove('cinema'));
+  $('dock').hidden = false;
+}
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) sairCinema();
+});
+
+function mostrarMinhaTela() {
+  if (meuStream && !otimizado && prefs.previa) mostrarTela(eu.id, meuNick + ' (você)', meuStream, true);
+  else if (sala) removerTela(eu.id);
+}
+
+function marcarCompartilhar() {
+  const b = $('compartilhar');
+  b.classList.toggle('transmitindo', !!meuStream);
+  b.dataset.dica = meuStream ? 'Parar compartilhamento' : 'Compartilhar tela';
+  b.setAttribute('aria-label', b.dataset.dica);
+  trocarIcone(b, meuStream ? 'parar' : 'tela');
+}
 
 async function iniciar() {
   if (!navigator.mediaDevices?.getDisplayMedia) {
-    return $('aviso').textContent = 'Este visualizador não permite capturar a tela. Abra o arquivo no Google Chrome ou no Edge.';
+    return alertar('Este aparelho ou navegador não permite capturar a tela (comum em celulares). Você ainda pode assistir e usar o chat. Para compartilhar, use Chrome, Edge ou Opera no computador.');
   }
   let stream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 30 } },
-      audio: true
+      video: limites(),
+      audio: prefs.somSistema ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
+      systemAudio: prefs.somSistema ? 'include' : 'exclude'
     });
   } catch (e) {
-    $('aviso').textContent = e.name === 'NotAllowedError' ? 'Compartilhamento cancelado.' : 'Não deu para capturar a tela: ' + e.message;
+    if (e.name === 'NotAllowedError') notificar('Compartilhamento cancelado', false);
+    else alertar('Não deu para capturar a tela: ' + e.message);
     return;
   }
   if (!sala || meuStream) return stream.getTracks().forEach(t => t.stop());
   meuStream = stream;
   meuStream.getVideoTracks()[0].onended = parar;
-  $('aviso').textContent = '';
-  mostrarTela(eu.id, meuNick + ' (você)', meuStream, true);
+  if (otimizado) meuStream.getVideoTracks()[0].contentHint = 'motion';
+  alertar(!prefs.somSistema || meuStream.getAudioTracks().length ? '' :
+    'Sua tela está sendo enviada SEM SOM. Pare e compartilhe de novo escolhendo "Tela inteira" (ou uma aba) e marque "Compartilhar áudio do sistema" na janelinha.');
+  mostrarMinhaTela();
   membros.forEach((_, id) => enviarPara(id));
-  $('compartilhar').textContent = '⏹️ Parar de compartilhar';
-  $('compartilhar').className = 'perigo';
+  marcarCompartilhar();
   desenhar();
 }
 
@@ -419,25 +1113,62 @@ function parar() {
   enviando.clear();
   membros.forEach(m => m.conn.send({ tipo: 'parou' }));
   removerTela(eu.id);
-  $('compartilhar').textContent = '🖥️ Compartilhar tela';
-  $('compartilhar').className = 'principal';
+  alertar('');
+  marcarCompartilhar();
   desenhar();
 }
 
 $('compartilhar').onclick = () => meuStream ? parar() : iniciar();
 
+// ===================== Qualidade da conexão =====================
+async function medir() {
+  if (!sala) return;
+  let pior = 0;
+  for (const m of membros.values()) {
+    const stats = await m.conn.peerConnection?.getStats().catch(() => null);
+    stats?.forEach(r => {
+      if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime !== undefined) {
+        const ms = r.currentRoundTripTime * 1000;
+        m.qual = ms < 150 ? 'boa' : ms < 350 ? 'media' : 'ruim';
+        pior = Math.max(pior, ms);
+      }
+    });
+  }
+  for (const [id, chamada] of recebendo) {
+    const stats = await chamada.peerConnection?.getStats().catch(() => null);
+    stats?.forEach(r => {
+      const selo = document.querySelector(`#tela-${CSS.escape(id)} .qual`);
+      if (selo && r.type === 'inbound-rtp' && r.kind === 'video' && r.frameHeight) selo.textContent = `${r.frameHeight}p · ${Math.round(r.framesPerSecond || 0)} fps`;
+    });
+  }
+  if (!sala || !eu.open) return;
+  if (!membros.size) mostrarQualidade('online', 'Conectado');
+  else if (pior) mostrarQualidade(pior < 150 ? 'boa' : pior < 350 ? 'media' : 'ruim',
+    `Conexão ${pior < 150 ? 'boa' : pior < 350 ? 'média' : 'ruim'} · ${Math.round(pior)} ms`);
+  desenhar();
+}
+
+// ===================== Sair =====================
 function sairDaSala() {
   if (!sala) return;
   parar();
+  clearInterval(medidor);
   sala = null;
   membros.forEach(m => { m.conn.send({ tipo: 'saiu' }); setTimeout(() => m.conn.close(), 300); });
   membros.clear();
+  [...recebendo.keys()].forEach(fecharRecebida);
   porta?.destroy();
   porta = null;
+  sairCinema();
   $('telas').replaceChildren();
+  $('pessoas').replaceChildren();
+  $('listaPessoas').replaceChildren();
 }
 $('sair').onclick = () => { sairDaSala(); tela('tMenu'); };
 addEventListener('pagehide', () => { sairDaSala(); eu?.destroy(); });
+
+aplicarPrefs();
+marcarOtimizar();
 </script>
 </body>
 </html>
