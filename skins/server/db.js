@@ -46,6 +46,7 @@ function open(file) {
     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), inventory_id INTEGER UNIQUE NOT NULL REFERENCES inventory(id),
     trade_url TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY, admin_id INTEGER NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT, created_at INTEGER NOT NULL);
   `);
   seed(db);
   return db;

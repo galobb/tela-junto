@@ -60,3 +60,9 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;word-break:break-all
 @media(max-width:700px){.top{flex-wrap:wrap;padding:10px 14px;gap:10px}nav{order:3;flex-basis:100%}main{padding:14px}}
 
 .qr{width:220px;height:220px;margin:12px auto;display:block;background:#fff;padding:8px;border-radius:12px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.stat b{font-size:22px}
+select{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+td .acts{justify-content:flex-start}

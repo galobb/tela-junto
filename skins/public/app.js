@@ -57,6 +57,7 @@ $('#registerForm').addEventListener('submit', (e) => { e.preventDefault(); submi
 
 function drawAuth() {
   const bar = $('#authbar');
+  document.querySelectorAll('[data-nav=admin]').forEach((a) => (a.hidden = !(user && user.role === 'admin')));
   if (!user) { bar.replaceChildren(h('button', { class: 'btn ghost', onclick: () => openAuth('login') }, 'Entrar'), h('button', { class: 'btn acc', onclick: () => openAuth('register') }, 'Criar conta')); return; }
   bar.replaceChildren(
     h('span', { class: 'bal', id: 'bal' }, brl(user.balance)),
@@ -116,6 +117,7 @@ async function route() {
     else if (hash.startsWith('/case/')) await pageCase(hash.slice(6));
     else if (hash === '/inventory') await pageInventory();
     else if (hash === '/fair') await pageFair();
+    else if (hash === '/admin') await pageAdmin();
     else view.replaceChildren(h('h1', null, 'Página não encontrada'));
   } catch (e) { view.replaceChildren(h('p', { class: 'mut' }, e.message)); }
 }
@@ -213,6 +215,72 @@ async function pageFair() {
     h('div', { class: 'panel' }, h('h3', null, 'Verificador de ticket'), h('p', { class: 'mut' }, 'Calcula o ticket no seu navegador, sem falar com nosso servidor.'),
       h('div', { class: 'actions' }, vs, vc, vn, h('button', { class: 'btn', onclick: async () => { out.textContent = 'Ticket: ' + await verifyTicket(vs.value, vc.value, Number(vn.value), 10000); } }, 'Calcular')), out));
   for (const row of view.querySelectorAll('tr')) { const code = row.querySelector('code'); const mark = row.querySelector('[data-h]'); if (code && mark) mark.textContent = (await sha256hex(code.textContent)) === mark.dataset.h ? '✅ sim' : '❌ não'; }
+}
+
+
+// ---------- painel admin ----------
+const dt = (t) => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+let adminTab = 'resumo';
+async function pageAdmin() {
+  if (!user || user.role !== 'admin') { view.replaceChildren(h('h1', null, 'Acesso negado'), h('p', { class: 'mut' }, 'Esta área é só para administradores.')); return; }
+  const tabs = [['resumo', 'Resumo'], ['retiradas', 'Retiradas'], ['depositos', 'Depósitos'], ['usuarios', 'Usuários'], ['auditoria', 'Auditoria']];
+  const body = h('div');
+  const bar = h('div', { class: 'tabs' }, tabs.map(([k, t]) => h('button', { type: 'button', class: k === adminTab ? 'on' : '', onclick: () => { adminTab = k; pageAdmin(); } }, t)));
+  view.replaceChildren(h('h1', null, 'Painel de administração'), bar, body);
+  const tbl = (head, rows) => h('table', null, h('thead', null, h('tr', null, head.map((x) => h('th', null, x)))), h('tbody', null, rows));
+  const empty = (m) => h('p', { class: 'mut' }, m);
+  const ask = (msg) => { const v = prompt(msg); return v === null ? null : v.trim(); };
+  try {
+    if (adminTab === 'resumo') {
+      const s = await api('GET', '/api/admin/stats');
+      const card = (t, v, sub) => h('div', { class: 'stat' }, h('div', { class: 'mut' }, t), h('b', null, v), sub ? h('small', { class: 'mut' }, sub) : null);
+      body.append(h('div', { class: 'stats' },
+        card('Resultado da casa (GGR)', brl(s.ggr), '24h: ' + brl(s.ggr24h)), card('Apostado em caixas', brl(s.wagered), '24h: ' + brl(s.wagered24h)),
+        card('RTP realizado', s.realizedRtp == null ? '—' : (s.realizedRtp * 100).toFixed(1) + '%', 'meta teórica ~90–93%'), card('Depósitos pagos', brl(s.depositsPaid), '24h: ' + brl(s.deposits24h)),
+        card('Passivo: saldos', brl(s.balanceLiability), 'dinheiro devido aos usuários'), card('Passivo: skins não vendidas', brl(s.skinLiability), 'valor de face no inventário'),
+        card('Usuários', String(s.users), '+' + s.newUsers24h + ' em 24h'), card('Aberturas', String(s.openings)),
+        card('Retiradas pendentes', String(s.pendingWithdrawals), s.pendingWithdrawals ? 'ver aba Retiradas' : null), card('Pix pendentes', String(s.pendingDeposits))));
+    } else if (adminTab === 'retiradas') {
+      const st = h('select', null, ['pending', 'sent', 'rejected'].map((v) => h('option', { value: v }, { pending: 'Pendentes', sent: 'Enviadas', rejected: 'Recusadas' }[v])));
+      const list = h('div'); body.append(h('div', { class: 'actions' }, st), list);
+      const load = async () => {
+        const { withdrawals } = await api('GET', '/api/admin/withdrawals?status=' + st.value);
+        const act = async (w, status) => {
+          const note = status === 'rejected' ? ask('Motivo da recusa (será registrado):') : (ask('Observação (opcional, ex.: ID da troca):') ?? '');
+          if (note === null || (status === 'rejected' && note.length < 3)) return;
+          try { await api('POST', '/api/admin/withdrawals/' + w.id, { status, note }); toast('Atualizado.'); load(); } catch (e) { toast(e.message); }
+        };
+        list.replaceChildren(withdrawals.length ? tbl(['#', 'Data', 'Usuário', 'Skin', 'Valor', 'Link de troca', st.value === 'pending' ? 'Ações' : 'Nota'],
+          withdrawals.map((w) => h('tr', null, h('td', null, String(w.id)), h('td', null, dt(w.created_at)), h('td', null, w.username), h('td', null, w.name), h('td', null, brl(w.value)),
+            h('td', null, h('code', null, w.trade_url)),
+            h('td', null, st.value === 'pending' ? h('div', { class: 'acts' }, h('button', { class: 'btn sm acc', onclick: () => act(w, 'sent') }, 'Marcar enviada'), h('button', { class: 'btn sm', onclick: () => act(w, 'rejected') }, 'Recusar')) : (w.note || '')))))
+          : empty('Nada por aqui.'));
+      };
+      st.addEventListener('change', load); await load();
+    } else if (adminTab === 'depositos') {
+      const { deposits } = await api('GET', '/api/admin/deposits');
+      body.append(deposits.length ? tbl(['#', 'Data', 'Usuário', 'Valor', 'Status', 'Provedor', 'Referência'], deposits.map((d) => h('tr', null, h('td', null, String(d.id)), h('td', null, dt(d.created_at)), h('td', null, d.username), h('td', null, brl(d.amount)), h('td', null, d.status), h('td', null, d.provider), h('td', null, h('code', null, d.provider_ref))))) : empty('Nenhum depósito.'));
+    } else if (adminTab === 'usuarios') {
+      const q = h('input', { placeholder: 'Buscar por usuário ou e-mail' }); const list = h('div'); body.append(h('div', { class: 'actions' }, q), list);
+      const load = async () => {
+        const { users } = await api('GET', '/api/admin/users?q=' + encodeURIComponent(q.value));
+        const ban = async (u) => { const reason = u.banned ? '' : ask('Motivo do bloqueio:'); if (reason === null) return; try { await api('POST', `/api/admin/users/${u.id}/ban`, { banned: !u.banned, reason }); toast(u.banned ? 'Desbloqueado.' : 'Bloqueado.'); load(); } catch (e) { toast(e.message); } };
+        const adj = async (u) => {
+          const v = ask(`Ajuste de saldo de ${u.username} em R$ (use - para debitar):`); if (!v) return;
+          const cents = Math.round(Number(v.replace(',', '.')) * 100); if (!Number.isInteger(cents) || !cents) return toast('Valor inválido.');
+          const reason = ask('Motivo (obrigatório, fica na auditoria):'); if (!reason) return;
+          try { await api('POST', `/api/admin/users/${u.id}/adjust`, { amount: cents, reason }); toast('Saldo ajustado.'); load(); } catch (e) { toast(e.message); }
+        };
+        list.replaceChildren(users.length ? tbl(['#', 'Usuário', 'E-mail', 'Saldo', 'Depositou', 'Apostou', 'Status', 'Ações'], users.map((u) => h('tr', null,
+          h('td', null, String(u.id)), h('td', null, u.username + (u.role === 'admin' ? ' (admin)' : '')), h('td', null, u.email), h('td', null, brl(u.balance)), h('td', null, brl(u.deposited)), h('td', null, brl(u.wagered)), h('td', null, u.banned ? 'Bloqueado' : 'Ativo'),
+          h('td', null, h('div', { class: 'acts' }, h('button', { class: 'btn sm', onclick: () => adj(u) }, 'Ajustar saldo'), u.role === 'admin' ? null : h('button', { class: 'btn sm', onclick: () => ban(u) }, u.banned ? 'Desbloquear' : 'Bloquear')))))) : empty('Nenhum usuário.'));
+      };
+      let t; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); }); await load();
+    } else {
+      const { log } = await api('GET', '/api/admin/log');
+      body.append(log.length ? tbl(['Data', 'Admin', 'Ação', 'Alvo', 'Detalhe'], log.map((l) => h('tr', null, h('td', null, dt(l.created_at)), h('td', null, l.admin), h('td', null, l.action), h('td', null, l.target), h('td', null, l.detail || '')))) : empty('Nenhuma ação registrada ainda.'));
+    }
+  } catch (e) { body.append(empty(e.message)); }
 }
 
 // ---------- ticker ----------

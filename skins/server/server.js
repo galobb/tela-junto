@@ -283,22 +283,90 @@ function createApp(env = process.env, opts = {}) {
     return { ok: true };
   });
 
-  // ---------- admin (fila de retiradas; o bot da Steam consome isto) ----------
+  // ---------- admin ----------
   const needAdmin = (req) => { const u = need(req); if (u.role !== 'admin') throw new HttpError(403, 'Acesso negado.'); return u; };
+  const audit = (adminId, action, target, detail) => db.prepare('INSERT INTO admin_log (admin_id,action,target,detail,created_at) VALUES (?,?,?,?,?)').run(adminId, action, String(target ?? ''), detail == null ? null : String(detail).slice(0, 300), now());
+  const one = (sql, ...a) => db.prepare(sql).get(...a);
+
+  route('GET', /^\/api\/admin\/stats$/, (req) => {
+    needAdmin(req);
+    const day = now() - 864e5;
+    const wagered = one('SELECT COALESCE(SUM(price),0) v FROM openings').v;
+    const prizes = one('SELECT COALESCE(SUM(inv.value),0) v FROM openings o JOIN inventory inv ON inv.id=o.inventory_id').v;
+    const w24 = one('SELECT COALESCE(SUM(price),0) v FROM openings WHERE created_at>?', day).v;
+    const p24 = one('SELECT COALESCE(SUM(inv.value),0) v FROM openings o JOIN inventory inv ON inv.id=o.inventory_id WHERE o.created_at>?', day).v;
+    return {
+      users: one('SELECT COUNT(*) v FROM users').v, newUsers24h: one('SELECT COUNT(*) v FROM users WHERE created_at>?', day).v,
+      depositsPaid: one("SELECT COALESCE(SUM(amount),0) v FROM deposits WHERE status='paid'").v,
+      deposits24h: one("SELECT COALESCE(SUM(amount),0) v FROM deposits WHERE status='paid' AND created_at>?", day).v,
+      pendingDeposits: one("SELECT COUNT(*) v FROM deposits WHERE status='pending'").v,
+      openings: one('SELECT COUNT(*) v FROM openings').v, wagered, prizes, ggr: wagered - prizes,
+      wagered24h: w24, ggr24h: w24 - p24, realizedRtp: wagered ? prizes / wagered : null,
+      balanceLiability: one('SELECT COALESCE(SUM(balance),0) v FROM users').v,
+      skinLiability: one("SELECT COALESCE(SUM(value),0) v FROM inventory WHERE status IN ('owned','withdrawing')").v,
+      pendingWithdrawals: one("SELECT COUNT(*) v FROM withdrawals WHERE status='pending'").v,
+    };
+  });
+
   route('GET', /^\/api\/admin\/withdrawals$/, (req) => {
     needAdmin(req);
-    return { withdrawals: db.prepare("SELECT w.id,w.status,w.trade_url,w.created_at,u.username,i.name FROM withdrawals w JOIN users u ON u.id=w.user_id JOIN inventory inv ON inv.id=w.inventory_id JOIN items i ON i.id=inv.item_id WHERE w.status='pending' ORDER BY w.id").all() };
+    const st = new URL(req.url, 'http://x').searchParams.get('status') || 'pending';
+    if (!['pending', 'sent', 'rejected'].includes(st)) throw bad('status inv\u00e1lido');
+    return { withdrawals: db.prepare('SELECT w.id,w.status,w.trade_url,w.note,w.created_at,w.updated_at,u.username,i.name,inv.value FROM withdrawals w JOIN users u ON u.id=w.user_id JOIN inventory inv ON inv.id=w.inventory_id JOIN items i ON i.id=inv.item_id WHERE w.status=? ORDER BY w.id DESC LIMIT 200').all(st) };
   });
   route('POST', /^\/api\/admin\/withdrawals\/(\d+)$/, (req, res, ctx, [id]) => {
-    needAdmin(req);
+    const adm = needAdmin(req);
     const st = ctx.body.status; if (!['sent', 'rejected'].includes(st)) throw bad('status deve ser sent ou rejected');
+    const note = String(ctx.body.note || '').slice(0, 300);
+    if (st === 'rejected' && note.length < 3) throw bad('Informe o motivo da recusa.');
     return tx(db, () => {
       const w = db.prepare("SELECT * FROM withdrawals WHERE id=? AND status='pending'").get(Number(id));
-      if (!w) throw new HttpError(404, 'Retirada não encontrada ou já processada.');
-      db.prepare('UPDATE withdrawals SET status=?, note=?, updated_at=? WHERE id=?').run(st, String(ctx.body.note || '').slice(0, 300), now(), w.id);
+      if (!w) throw new HttpError(404, 'Retirada n\u00e3o encontrada ou j\u00e1 processada.');
+      db.prepare('UPDATE withdrawals SET status=?, note=?, updated_at=? WHERE id=?').run(st, note, now(), w.id);
       db.prepare('UPDATE inventory SET status=? WHERE id=?').run(st === 'sent' ? 'withdrawn' : 'owned', w.inventory_id);
+      audit(adm.id, 'withdrawal_' + st, w.id, note);
       return { ok: true };
     });
+  });
+
+  route('GET', /^\/api\/admin\/deposits$/, (req) => {
+    needAdmin(req);
+    return { deposits: db.prepare('SELECT d.id,d.amount,d.status,d.provider,d.provider_ref,d.created_at,u.username FROM deposits d JOIN users u ON u.id=d.user_id ORDER BY d.id DESC LIMIT 200').all() };
+  });
+
+  route('GET', /^\/api\/admin\/users$/, (req) => {
+    needAdmin(req);
+    const q = (new URL(req.url, 'http://x').searchParams.get('q') || '').trim().slice(0, 60).replace(/[%_\\]/g, '');
+    const like = `%${q}%`;
+    return { users: db.prepare("SELECT u.id,u.username,u.email,u.role,u.balance,u.banned,u.created_at,(SELECT COALESCE(SUM(amount),0) FROM deposits WHERE user_id=u.id AND status='paid') AS deposited,(SELECT COALESCE(SUM(price),0) FROM openings WHERE user_id=u.id) AS wagered FROM users u WHERE u.username LIKE ? OR u.email LIKE ? ORDER BY u.id DESC LIMIT 100").all(like, like) };
+  });
+  route('POST', /^\/api\/admin\/users\/(\d+)\/ban$/, (req, res, ctx, [id]) => {
+    const adm = needAdmin(req); const banned = ctx.body.banned === true;
+    const t = one('SELECT * FROM users WHERE id=?', Number(id));
+    if (!t) throw new HttpError(404, 'Usu\u00e1rio n\u00e3o encontrado.');
+    if (t.role === 'admin') throw bad('N\u00e3o \u00e9 poss\u00edvel bloquear um administrador.');
+    tx(db, () => { db.prepare('UPDATE users SET banned=? WHERE id=?').run(banned ? 1 : 0, t.id); if (banned) db.prepare('DELETE FROM sessions WHERE user_id=?').run(t.id); audit(adm.id, banned ? 'ban' : 'unban', t.id, String(ctx.body.reason || '').slice(0, 200)); });
+    return { ok: true };
+  });
+  // Ajuste manual de saldo: sempre com motivo, sempre no ledger e no log de auditoria.
+  route('POST', /^\/api\/admin\/users\/(\d+)\/adjust$/, (req, res, ctx, [id]) => {
+    const adm = needAdmin(req);
+    const amount = Number(ctx.body.amount), reason = String(ctx.body.reason || '').trim();
+    if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1e7) throw bad('Valor inv\u00e1lido (centavos, diferente de zero).');
+    if (reason.length < 3 || reason.length > 200) throw bad('Informe o motivo (3-200 caracteres).');
+    return tx(db, () => {
+      const t = one('SELECT id FROM users WHERE id=?', Number(id)); if (!t) throw new HttpError(404, 'Usu\u00e1rio n\u00e3o encontrado.');
+      let balance;
+      try { balance = credit(t.id, amount, 'admin_adjust', `admin${adm.id}: ${reason}`); }
+      catch (e) { if (/CHECK|constraint/i.test(e.message)) throw bad('O saldo ficaria negativo.'); throw e; }
+      audit(adm.id, 'adjust', t.id, `${amount} | ${reason}`);
+      return { balance };
+    });
+  });
+
+  route('GET', /^\/api\/admin\/log$/, (req) => {
+    needAdmin(req);
+    return { log: db.prepare('SELECT l.id,l.action,l.target,l.detail,l.created_at,u.username AS admin FROM admin_log l JOIN users u ON u.id=l.admin_id ORDER BY l.id DESC LIMIT 200').all() };
   });
 
   // ---------- servidor ----------

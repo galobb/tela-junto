@@ -6,8 +6,9 @@
 - **Caixas**: chances visíveis, RTP calculado (~90–93%, a margem da casa), abertura 1x–5x com roleta animada, vender skin por saldo.
 - **Provably fair**: hash da seed publicado antes, seed revelada ao trocar, verificador que roda no navegador.
 - **Carteira + Pix Mercado Pago**: cobrança Pix com QR Code e copia-e-cola, webhook com assinatura validada, confirmação consultando a API (não confia no corpo do aviso), confere o valor pago, crédito idempotente, reconciliação por polling.
-- **Retirada de skins**: pedido entra numa fila (`/api/admin/withdrawals`) para um bot de Steam consumir.
-- 13 testes automáticos (`npm test`): idade, gasto duplo em paralelo, fairness, webhook, etc.
+- **Retirada de skins**: pedido entra numa fila; o admin marca como enviada ou recusa (com motivo, a skin volta ao inventário). Um bot de Steam pode consumir a mesma API.
+- **Painel admin** (`#/admin`): resumo (GGR, RTP realizado, passivos de saldo e de skins), retiradas, depósitos, usuários (bloquear/desbloquear, ajuste de saldo com motivo) e **log de auditoria** de toda ação.
+- 19 testes automáticos (`npm test`): idade, gasto duplo em paralelo, fairness, webhook, etc.
 
 ## Rodar
 ```
@@ -16,6 +17,13 @@ PAYMENT_PROVIDER=mock ADMIN_EMAIL=voce@email.com npm start   # http://localhost:
 npm test
 ```
 `mock` credita depósitos na hora, **só para teste** (o servidor se recusa a iniciar com `mock` em produção).
+
+## Criar o administrador
+Cadastre-se normalmente pelo site com o e-mail definido em `ADMIN_EMAIL` ou, para uma conta que já existe:
+```
+node server/make-admin.js email@exemplo.com
+```
+O link **Admin** só aparece para admins e todas as rotas `/api/admin/*` respondem 403 para os demais. Ainda faltam para produção: 2FA do admin e restrição por IP/VPN.
 
 ## Ativar o Pix do Mercado Pago
 1. Crie uma aplicação em mercadopago.com.br/developers e copie o **Access Token**.
