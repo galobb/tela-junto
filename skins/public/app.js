@@ -70,12 +70,40 @@ function depositModal() {
   const err = h('p', { class: 'err' }); const custom = h('input', { type: 'number', min: 10, max: 5000, step: 1, placeholder: 'Outro valor (R$)' });
   const pay = async (cents) => {
     err.textContent = '';
-    try { const r = await api('POST', '/api/deposits', { amount: cents }); setBalance(r.balance); closeAll(); toast(r.status === 'paid' ? 'Depósito confirmado!' : 'Cobrança criada. Aguardando pagamento…'); }
-    catch (e) { err.textContent = e.message; }
+    if (!Number.isInteger(cents) || cents < 1000) { err.textContent = 'Valor m\u00ednimo: R$ 10,00.'; return; }
+    try {
+      const r = await api('POST', '/api/deposits', { amount: cents });
+      if (r.status === 'paid') { setBalance(r.balance); closeAll(); toast('Dep\u00f3sito confirmado!'); }
+      else pixModal(r, cents);
+    } catch (e) { err.textContent = e.message; }
   };
-  modal(h('h2', null, 'Depositar'), h('p', { class: 'mut' }, 'Escolha o valor (mín. R$ 10, máx. R$ 5.000 por depósito).'),
+  modal(h('h2', null, 'Depositar via Pix'), h('p', { class: 'mut' }, 'Escolha o valor (m\u00edn. R$ 10, m\u00e1x. R$ 5.000 por dep\u00f3sito).'),
     h('div', { class: 'amounts' }, [10, 25, 50, 100, 250].map((v) => h('button', { class: 'btn', onclick: () => pay(v * 100) }, brl(v * 100)))),
-    h('div', { class: 'actions' }, custom, h('button', { class: 'btn acc', onclick: () => pay(Math.round(Number(custom.value) * 100)) }, 'Depositar')), err);
+    h('div', { class: 'actions' }, custom, h('button', { class: 'btn acc', onclick: () => pay(Math.round(Number(custom.value) * 100)) }, 'Gerar Pix')), err);
+}
+
+// Tela do Pix: QR + copia-e-cola; consulta o servidor ate o pagamento ser confirmado.
+function pixModal(r, cents) {
+  const code = r.payData.qrCode;
+  const status = h('p', { class: 'mut' }, 'Aguardando pagamento\u2026');
+  const copy = h('input', { readonly: true, value: code });
+  const body = h('div', { class: 'win' }, h('h2', null, 'Pague ' + brl(cents) + ' via Pix'),
+    r.payData.qrCodeBase64 ? h('img', { class: 'qr', alt: 'QR Code Pix', src: 'data:image/png;base64,' + r.payData.qrCodeBase64 }) : null,
+    h('p', { class: 'mut' }, 'Abra o app do seu banco, escolha Pix e leia o QR Code ou use o c\u00f3digo copia e cola:'),
+    h('div', { class: 'actions' }, copy, h('button', { class: 'btn acc', onclick: async () => { copy.select(); try { await navigator.clipboard.writeText(code); } catch {} toast('C\u00f3digo copiado!'); } }, 'Copiar')),
+    status);
+  modal(body);
+  let tries = 0;
+  const poll = async () => {
+    if (!document.contains(body)) return; // modal fechado: para
+    try {
+      const d = await api('GET', '/api/deposits/' + encodeURIComponent(r.ref));
+      if (d.status === 'paid') { setBalance(d.balance); closeAll(); toast('Pix confirmado! ' + brl(d.amount) + ' adicionados.'); return; }
+      if (d.status === 'failed') { status.textContent = 'Pagamento recusado ou expirado. Gere um novo Pix.'; return; }
+    } catch {}
+    if (++tries < 600) setTimeout(poll, 3000); else status.textContent = 'Tempo esgotado. Se voc\u00ea pagou, o saldo entra assim que o banco confirmar.';
+  };
+  setTimeout(poll, 3000);
 }
 
 // ---------- router ----------

@@ -5,9 +5,9 @@
 - **Banco de dados** (SQLite): usuários, sessões, carteira com **ledger** (toda movimentação de saldo é registrada), caixas, itens, inventário, aberturas, depósitos, retiradas.
 - **Caixas**: chances visíveis, RTP calculado (~90–93%, a margem da casa), abertura 1x–5x com roleta animada, vender skin por saldo.
 - **Provably fair**: hash da seed publicado antes, seed revelada ao trocar, verificador que roda no navegador.
-- **Carteira**: depósito via camada de provedor (`server/payments.js`), webhook assinado e idempotente.
+- **Carteira + Pix Mercado Pago**: cobrança Pix com QR Code e copia-e-cola, webhook com assinatura validada, confirmação consultando a API (não confia no corpo do aviso), confere o valor pago, crédito idempotente, reconciliação por polling.
 - **Retirada de skins**: pedido entra numa fila (`/api/admin/withdrawals`) para um bot de Steam consumir.
-- 7 testes automáticos (`npm test`): idade, gasto duplo em paralelo, fairness, webhook, etc.
+- 13 testes automáticos (`npm test`): idade, gasto duplo em paralelo, fairness, webhook, etc.
 
 ## Rodar
 ```
@@ -17,12 +17,21 @@ npm test
 ```
 `mock` credita depósitos na hora, **só para teste** (o servidor se recusa a iniciar com `mock` em produção).
 
+## Ativar o Pix do Mercado Pago
+1. Crie uma aplicação em mercadopago.com.br/developers e copie o **Access Token**.
+2. Em *Webhooks* da aplicação, cadastre `https://SEU-DOMINIO/api/webhooks/payment` com o evento **Pagamentos** e copie a **chave secreta** da assinatura.
+3. Suba o servidor com HTTPS público (o Mercado Pago não notifica localhost; para testar local use um túnel):
+```
+PAYMENT_PROVIDER=mercadopago MP_ACCESS_TOKEN=... MP_WEBHOOK_SECRET=... PUBLIC_URL=https://SEU-DOMINIO NODE_ENV=production npm start
+```
+Nunca coloque essas chaves no código nem no chat. **Verificado só com simulador** (a API real não é acessível daqui): teste primeiro com um depósito de R$ 10 e confira nos logs. Pontos para validar na conta real: aprovação do ramo de atividade, formato de `x-signature` no seu painel e estorno/chargeback (hoje só é registrado no log, sem débito automático).
+
 ## O que NÃO está pronto (e eu não consigo entregar sozinho)
 Dinheiro real + retirada de skins reais **não se resolve só com código**. Faltam, nesta ordem:
 
 1. **Jurídico (bloqueante).** Caixas pagas com prêmio de valor econômico são apostas de quota fixa. No Brasil (Lei 14.790/2023 + portarias da SPA/Ministério da Fazenda) operar sem **autorização** é ilegal e pode dar crime/multa; a autorização exige empresa no Brasil, capital mínimo, auditoria de RNG, política de jogo responsável, PLD/AML e conta segregada. Contrate advogado de jogos/regulatório **antes** de aceitar um real. Outros países têm licenças próprias (Curaçao, Malta, etc.).
 2. **Steam/Valve.** A Valve proíbe uso comercial de jogo de azar com seus itens e derruba contas de bot. Sem sistema de bots de troca (contas Steam com Mobile Authenticator, estoque real de skins, limite de 7 dias de trade hold) **não existe retirada**. Alternativas: parceiros de fulfillment/marketplace, ou pagar prêmios em saldo.
-3. **Pagamentos.** Contrato com PSP que aceite o segmento (Pix). Implemente um provider real com a interface de `payments.js` (cobrança Pix + webhook). Conta bancária PJ, chargeback/MED, conciliação.
+3. **Pagamentos.** O código do Pix está pronto, mas falta o contrato: o Mercado Pago pode recusar o segmento de apostas/caixas. Conta PJ, tratamento de estorno/MED e conciliação contábil.
 4. **KYC/AML.** Verificação de identidade (CPF + documento + selfie) antes de saque; limites; detecção de multi-conta e lavagem.
 5. **Infra de produção.** HTTPS + `NODE_ENV=production`, Postgres no lugar de SQLite (a lógica transacional está isolada em `tx()`), Redis p/ rate limit, backups, logs de auditoria, WAF/anti-DDoS, 2FA e painel admin completo.
 6. **Conteúdo.** Nomes/imagens de skins são marcas da Valve; use arte própria ou licenciada. Termos de Uso, Privacidade (LGPD), Jogo Responsável (limites, autoexclusão) — os links hoje são só texto.

@@ -58,3 +58,5 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;word-break:break-all
 .foot{padding:20px 24px;text-align:center;color:var(--mut);font-size:12px;border-top:1px solid var(--line)}
 .win{text-align:center}.win .skin{max-width:180px;margin:12px auto}
 @media(max-width:700px){.top{flex-wrap:wrap;padding:10px 14px;gap:10px}nav{order:3;flex-basis:100%}main{padding:14px}}
+
+.qr{width:220px;height:220px;margin:12px auto;display:block;background:#fff;padding:8px;border-radius:12px}

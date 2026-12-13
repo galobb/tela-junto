@@ -16,10 +16,10 @@ const TRADE_URL = /^https:\/\/steamcommunity\.com\/tradeoffer\/new\/\?partner=\d
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const bad = (m) => new HttpError(400, m);
 
-function createApp(env = process.env) {
+function createApp(env = process.env, opts = {}) {
   const prod = env.NODE_ENV === 'production';
   const db = open(env.DB_FILE || path.join(__dirname, '..', 'data', 'skinbox.db'));
-  const provider = payments.fromEnv(env);
+  const provider = payments.fromEnv(env, opts.fetch);
   const DAILY_DEPOSIT_CAP = Number(env.DAILY_DEPOSIT_CAP || 1000000); // centavos
   const adminEmail = (env.ADMIN_EMAIL || '').toLowerCase();
   const now = () => Date.now();
@@ -227,34 +227,59 @@ function createApp(env = process.env) {
       ledger: db.prepare('SELECT delta,reason,ref,balance_after,created_at FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 30').all(u.id) };
   });
 
-  function settleDeposit(ref) {
+  // Idempotente e confere o VALOR pago contra o valor cobrado (nunca credita a mais).
+  function settleDeposit(ref, paidAmount) {
     return tx(db, () => {
-      const d = db.prepare("UPDATE deposits SET status='paid' WHERE provider_ref=? AND status!='paid' RETURNING user_id,amount").get(ref);
-      if (!d) return false; // ja creditado ou inexistente (idempotente)
-      credit(d.user_id, d.amount, 'deposit', ref);
+      const row = db.prepare('SELECT user_id,amount,status FROM deposits WHERE provider_ref=?').get(ref);
+      if (!row || row.status === 'paid') return false;
+      if (paidAmount != null && paidAmount !== row.amount) { console.error(`deposito ${ref}: valor pago ${paidAmount} != cobrado ${row.amount}; NAO creditado`); return false; }
+      db.prepare("UPDATE deposits SET status='paid' WHERE provider_ref=?").run(ref);
+      credit(row.user_id, row.amount, 'deposit', ref);
       return true;
     });
   }
+  function applyPayment(ev) {
+    if (!ev || ev.ignored) return;
+    if (ev.status === 'paid') settleDeposit(ev.ref, ev.amount);
+    else if (ev.status === 'failed') db.prepare("UPDATE deposits SET status='failed' WHERE provider_ref=? AND status='pending'").run(ev.ref);
+    else if (ev.status === 'refunded') console.error(`ATENCAO: pagamento ${ev.ref} estornado/chargeback; revisar manualmente`);
+  }
 
-  route('POST', /^\/api\/deposits$/, (req, res, ctx) => {
+  route('POST', /^\/api\/deposits$/, async (req, res, ctx) => {
     const u = need(req);
-    if (!provider) throw new HttpError(503, 'Depósitos indisponíveis: provedor de pagamento não configurado.');
+    if (!provider) throw new HttpError(503, 'Dep\u00f3sitos indispon\u00edveis: provedor de pagamento n\u00e3o configurado.');
     limit('dep:' + u.id, 10, 3600e3);
     const amount = Number(ctx.body.amount);
-    if (!Number.isInteger(amount) || amount < 1000 || amount > 500000) throw bad('Depósito de R$ 10,00 a R$ 5.000,00.');
+    if (!Number.isInteger(amount) || amount < 1000 || amount > 500000) throw bad('Dep\u00f3sito de R$ 10,00 a R$ 5.000,00.');
     const today = db.prepare("SELECT COALESCE(SUM(amount),0) s FROM deposits WHERE user_id=? AND created_at>? AND status='paid'").get(u.id, now() - 864e5).s;
-    if (today + amount > DAILY_DEPOSIT_CAP) throw bad('Limite diário de depósito atingido.');
-    const ch = provider.createCharge({ userId: u.id, amount });
+    if (today + amount > DAILY_DEPOSIT_CAP) throw bad('Limite di\u00e1rio de dep\u00f3sito atingido.');
+    let ch;
+    try { ch = await provider.createCharge({ userId: u.id, email: u.email, amount }); }
+    catch (e) { console.error('createCharge falhou:', e.message); throw new HttpError(502, 'N\u00e3o foi poss\u00edvel gerar o Pix agora. Tente novamente.'); }
     db.prepare('INSERT INTO deposits (user_id,amount,provider,provider_ref,status,pay_data,created_at) VALUES (?,?,?,?,?,?,?)').run(u.id, amount, provider.name, ch.ref, 'pending', JSON.stringify(ch.payData), now());
-    if (ch.status === 'paid') settleDeposit(ch.ref);
+    if (ch.status === 'paid') settleDeposit(ch.ref, amount);
     return { ref: ch.ref, status: ch.status, payData: ch.payData, balance: db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance };
   });
 
-  route('POST', /^\/api\/webhooks\/payment$/, (req, res, ctx) => {
+  // Polling da tela do Pix. Se o webhook nao chegou, reconcilia consultando o provedor.
+  route('GET', /^\/api\/deposits\/([\w-]+)$/, async (req, res, ctx, [ref]) => {
+    const u = need(req); limit('depq:' + u.id, 120, 60e3);
+    let d = db.prepare('SELECT status,amount FROM deposits WHERE provider_ref=? AND user_id=?').get(ref, u.id);
+    if (!d) throw new HttpError(404, 'Dep\u00f3sito n\u00e3o encontrado.');
+    if (d.status === 'pending' && provider && provider.getPayment) {
+      try { applyPayment(await provider.getPayment(ref)); } catch (e) { console.error('reconciliacao falhou:', e.message); }
+      d = db.prepare('SELECT status,amount FROM deposits WHERE provider_ref=? AND user_id=?').get(ref, u.id);
+    }
+    return { status: d.status, amount: d.amount, balance: db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance };
+  });
+
+  route('POST', /^\/api\/webhooks\/payment$/, async (req, res, ctx) => {
     if (!provider) throw new HttpError(503, 'sem provedor');
-    const ev = provider.verifyWebhook(ctx.raw, req.headers);
-    if (!ev) throw new HttpError(401, 'assinatura inválida');
-    if (ev.status === 'paid') settleDeposit(ev.ref);
+    let ev;
+    try { ev = await provider.handleWebhook(req, ctx.raw); }
+    catch (e) { console.error('webhook:', e.message); throw new HttpError(502, 'falha ao consultar pagamento (tente de novo)'); } // 5xx => o provedor reenvia
+    if (!ev) throw new HttpError(401, 'assinatura inv\u00e1lida');
+    applyPayment(ev);
     return { ok: true };
   });
 
