@@ -21,6 +21,7 @@
 <div class="ticker" id="ticker" aria-label="Drops recentes"></div>
 <main id="view"></main>
 <footer class="foot">
+  <p class="links"><a href="#/terms">Termos de Uso</a> • <a href="#/privacy">Privacidade</a> • <a href="#/rg">Jogo Responsável</a></p>
   <p>+18 • Jogue com responsabilidade. Este é um software em fase de testes: veja o README antes de operar com dinheiro real. Não afiliado à Valve.</p>
 </footer>
 
@@ -43,7 +44,7 @@
       <label>Usuário<input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username"></label>
       <label>Senha (mín. 8)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
       <label>Data de nascimento<input name="birthdate" type="date" required></label>
-      <label class="chk"><input name="acceptTerms" type="checkbox" required> Tenho 18 anos ou mais e aceito os Termos de Uso e a Política de Privacidade.</label>
+      <label class="chk"><input name="acceptTerms" type="checkbox" required> Tenho 18 anos ou mais e aceito os <a href="#/terms" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="#/privacy" target="_blank" rel="noopener">Política de Privacidade</a>.</label>
       <p class="err" data-err></p>
       <button class="btn big" type="submit">Criar conta</button>
     </form>
@@ -57,6 +58,7 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
+<script src="/legal.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -7,8 +7,9 @@
 - **Provably fair**: hash da seed publicado antes, seed revelada ao trocar, verificador que roda no navegador.
 - **Carteira + Pix Mercado Pago**: cobrança Pix com QR Code e copia-e-cola, webhook com assinatura validada, confirmação consultando a API (não confia no corpo do aviso), confere o valor pago, crédito idempotente, reconciliação por polling.
 - **Retirada de skins**: pedido entra numa fila; o admin marca como enviada ou recusa (com motivo, a skin volta ao inventário). Um bot de Steam pode consumir a mesma API.
+- **Jogo responsável**: limites de depósito diário/semanal/mensal (reduzir vale na hora, aumentar só após 24 h, contam Pix pendentes), autoexclusão de 24 h a permanente aplicada no servidor (bloqueia depósitos e aberturas; skins continuam acessíveis), lembrete de tempo de sessão a cada hora. Termos, Privacidade (LGPD) e Jogo Responsável em `public/legal.js`; a versão dos Termos aceita fica gravada no cadastro.
 - **Painel admin** (`#/admin`): resumo (GGR, RTP realizado, passivos de saldo e de skins), retiradas, depósitos, usuários (bloquear/desbloquear, ajuste de saldo com motivo) e **log de auditoria** de toda ação.
-- 19 testes automáticos (`npm test`): idade, gasto duplo em paralelo, fairness, webhook, etc.
+- 24 testes automáticos (`npm test`): idade, gasto duplo em paralelo, fairness, webhook, etc.
 
 ## Rodar
 ```
@@ -42,7 +43,8 @@ Dinheiro real + retirada de skins reais **não se resolve só com código**. Fal
 3. **Pagamentos.** O código do Pix está pronto, mas falta o contrato: o Mercado Pago pode recusar o segmento de apostas/caixas. Conta PJ, tratamento de estorno/MED e conciliação contábil.
 4. **KYC/AML.** Verificação de identidade (CPF + documento + selfie) antes de saque; limites; detecção de multi-conta e lavagem.
 5. **Infra de produção.** HTTPS + `NODE_ENV=production`, Postgres no lugar de SQLite (a lógica transacional está isolada em `tx()`), Redis p/ rate limit, backups, logs de auditoria, WAF/anti-DDoS, 2FA e painel admin completo.
-6. **Conteúdo.** Nomes/imagens de skins são marcas da Valve; use arte própria ou licenciada. Termos de Uso, Privacidade (LGPD), Jogo Responsável (limites, autoexclusão) — os links hoje são só texto.
+6. **Textos legais.** Os Termos e a Privacidade são **modelos** com campos `[ENTRE COLCHETES]` (razão social, CNPJ, autorização, DPO, foro…). Preencha e faça revisão jurídica. Ainda faltam: perda máxima/limite de gasto, bloqueio de saque do saldo (hoje o saldo só pode ser usado em caixas, não há saque em dinheiro) e reabertura de conta autoexcluída pelo suporte, que hoje exige alterar o banco.
+7. **Conteúdo.** Nomes/imagens de skins são marcas da Valve; use arte própria ou licenciada. Termos de Uso, Privacidade (LGPD), Jogo Responsável (limites, autoexclusão) — os links hoje são só texto.
 
 ## Estrutura
 ```

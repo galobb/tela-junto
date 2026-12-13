@@ -11,6 +11,7 @@ const payments = require('./payments');
 const scrypt = promisify(crypto.scrypt);
 const PUBLIC = path.join(__dirname, '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const TERMS_VERSION = '2026-12';
 const TRADE_URL = /^https:\/\/steamcommunity\.com\/tradeoffer\/new\/\?partner=\d+&token=[\w-]+$/;
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -50,7 +51,9 @@ function createApp(env = process.env, opts = {}) {
     db.prepare('INSERT INTO ledger (user_id,delta,reason,ref,balance_after,created_at) VALUES (?,?,?,?,?,?)').run(userId, delta, reason, ref || null, u.balance, now());
     return u.balance;
   }
-  const publicUser = (u) => ({ id: u.id, username: u.username, email: u.email, balance: u.balance, role: u.role, tradeUrl: u.trade_url });
+  const isExcluded = (u) => !!u.excluded_forever || (u.excluded_until && u.excluded_until > now());
+  const publicUser = (u) => ({ id: u.id, username: u.username, email: u.email, balance: u.balance, role: u.role, tradeUrl: u.trade_url, excluded: isExcluded(u), excludedUntil: u.excluded_until || null, excludedForever: !!u.excluded_forever });
+  const assertNotExcluded = (u) => { if (isExcluded(u)) throw new HttpError(403, u.excluded_forever ? 'Sua conta est\u00e1 em autoexclus\u00e3o permanente.' : 'Sua conta est\u00e1 em autoexclus\u00e3o at\u00e9 ' + new Date(u.excluded_until).toLocaleDateString('pt-BR') + '.'); };
 
   function sessionUser(req) {
     const m = /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
@@ -84,8 +87,8 @@ function createApp(env = process.env, opts = {}) {
     const seed = fair.newServerSeed();
     let id;
     try {
-      id = db.prepare('INSERT INTO users (email,username,pass_hash,birthdate,role,server_seed,server_seed_hash,client_seed,created_at,terms_at) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id')
-        .get(email, username, ph, b.birthdate, email === adminEmail ? 'admin' : 'user', seed, fair.sha256(seed), crypto.randomBytes(8).toString('hex'), now(), now()).id;
+      id = db.prepare('INSERT INTO users (email,username,pass_hash,birthdate,role,server_seed,server_seed_hash,client_seed,created_at,terms_at,terms_version) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id')
+        .get(email, username, ph, b.birthdate, email === adminEmail ? 'admin' : 'user', seed, fair.sha256(seed), crypto.randomBytes(8).toString('hex'), now(), now(), TERMS_VERSION).id;
     } catch (e) { if (/UNIQUE/.test(e.message)) throw new HttpError(409, 'E-mail ou usuário já cadastrado.'); throw e; }
     startSession(res, id);
     return { user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(id)) };
@@ -140,6 +143,7 @@ function createApp(env = process.env, opts = {}) {
       const c = db.prepare('SELECT * FROM cases WHERE slug=? AND active=1').get(slug);
       if (!c) throw new HttpError(404, 'Caixa não encontrada.');
       const u = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
+      assertNotExcluded(u);
       const cost = c.price * qty;
       if (u.balance < cost) throw new HttpError(402, 'Saldo insuficiente.');
       const es = caseEntries(c.id); const total = es.reduce((s, e) => s + e.weight, 0);
@@ -220,6 +224,64 @@ function createApp(env = process.env, opts = {}) {
     });
   });
 
+  // ---------- jogo responsavel ----------
+  const PERIODS = { day: 864e5, week: 7 * 864e5, month: 30 * 864e5 };  // janelas moveis
+  const PERIOD_PT = { day: 'diário', week: 'semanal', month: 'mensal' };
+  function loadLimits(userId) {
+    const out = {};
+    for (const p of Object.keys(PERIODS)) {
+      let r = db.prepare('SELECT * FROM rg_limits WHERE user_id=? AND period=?').get(userId, p);
+      if (r && r.pending_at && r.pending_at <= now()) { // aumento/remocao agendado venceu
+        db.prepare('UPDATE rg_limits SET amount=?, pending_amount=NULL, pending_at=NULL WHERE user_id=? AND period=?').run(r.pending_amount, userId, p);
+        r = { ...r, amount: r.pending_amount, pending_at: null, pending_amount: null };
+      }
+      out[p] = { amount: r ? r.amount : null, pending: r && r.pending_at ? { amount: r.pending_amount, at: r.pending_at } : null };
+    }
+    return out;
+  }
+  // Conta pagos + pendentes recentes (30 min) para nao burlar o limite gerando varios QR Codes.
+  const usedIn = (userId, ms) => db.prepare("SELECT COALESCE(SUM(amount),0) s FROM deposits WHERE user_id=? AND created_at>? AND (status='paid' OR (status='pending' AND created_at>?))").get(userId, now() - ms, now() - 30 * 60e3).s;
+  function checkDepositLimits(userId, amount) {
+    const lim = loadLimits(userId);
+    for (const [p, ms] of Object.entries(PERIODS)) {
+      const cap = lim[p].amount; if (cap == null) continue;
+      const left = Math.max(0, cap - usedIn(userId, ms));
+      if (amount > left) throw bad(`Limite de depósito ${PERIOD_PT[p]} de R$ ${(cap / 100).toFixed(2).replace('.', ',')} excedido. Disponível: R$ ${(left / 100).toFixed(2).replace('.', ',')}.`);
+    }
+  }
+
+  route('GET', /^\/api\/rg$/, (req) => {
+    const u = need(req); const lim = loadLimits(u.id);
+    return { limits: lim, used: Object.fromEntries(Object.entries(PERIODS).map(([p, ms]) => [p, usedIn(u.id, ms)])),
+      exclusion: { active: !!isExcluded(u), until: u.excluded_until || null, forever: !!u.excluded_forever } };
+  });
+
+  // Reduzir limite vale na hora; aumentar/remover so apos 24h (protege contra impulso).
+  route('POST', /^\/api\/rg\/limits$/, (req, res, ctx) => {
+    const u = need(req); const { period } = ctx.body;
+    if (!PERIODS[period]) throw bad('Período inválido.');
+    const amount = ctx.body.amount === null ? null : Number(ctx.body.amount);
+    if (amount !== null && (!Number.isInteger(amount) || amount < 1000 || amount > 1e8)) throw bad('Limite mínimo de R$ 10,00.');
+    return tx(db, () => {
+      const cur = loadLimits(u.id)[period].amount;
+      const decrease = amount !== null && (cur === null || amount < cur);
+      if (decrease) db.prepare('INSERT INTO rg_limits (user_id,period,amount) VALUES (?,?,?) ON CONFLICT(user_id,period) DO UPDATE SET amount=excluded.amount, pending_amount=NULL, pending_at=NULL').run(u.id, period, amount);
+      else if (amount !== cur) db.prepare('INSERT INTO rg_limits (user_id,period,amount,pending_amount,pending_at) VALUES (?,?,NULL,?,?) ON CONFLICT(user_id,period) DO UPDATE SET pending_amount=excluded.pending_amount, pending_at=excluded.pending_at').run(u.id, period, amount, now() + 864e5);
+      return { limits: loadLimits(u.id), appliedNow: decrease };
+    });
+  });
+
+  // Autoexclusao: sem volta antecipada (so o suporte, por escrito). Bloqueia depositos e aberturas.
+  route('POST', /^\/api\/rg\/exclude$/, (req, res, ctx) => {
+    const u = need(req); const d = ctx.body.days;
+    if (ctx.body.confirm !== true) throw bad('Confirmação necessária.');
+    if (isExcluded(u)) throw bad('Você já está em autoexclusão.');
+    if (d === 'permanent') db.prepare('UPDATE users SET excluded_forever=1 WHERE id=?').run(u.id);
+    else if ([1, 7, 30, 90, 180].includes(d)) db.prepare('UPDATE users SET excluded_until=? WHERE id=?').run(now() + d * 864e5, u.id);
+    else throw bad('Período inválido.');
+    return { user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)) };
+  });
+
   // ---------- carteira / depositos ----------
   route('GET', /^\/api\/wallet$/, (req) => {
     const u = need(req);
@@ -251,8 +313,10 @@ function createApp(env = process.env, opts = {}) {
     limit('dep:' + u.id, 10, 3600e3);
     const amount = Number(ctx.body.amount);
     if (!Number.isInteger(amount) || amount < 1000 || amount > 500000) throw bad('Dep\u00f3sito de R$ 10,00 a R$ 5.000,00.');
+    assertNotExcluded(u);
     const today = db.prepare("SELECT COALESCE(SUM(amount),0) s FROM deposits WHERE user_id=? AND created_at>? AND status='paid'").get(u.id, now() - 864e5).s;
     if (today + amount > DAILY_DEPOSIT_CAP) throw bad('Limite di\u00e1rio de dep\u00f3sito atingido.');
+    checkDepositLimits(u.id, amount);
     let ch;
     try { ch = await provider.createCharge({ userId: u.id, email: u.email, amount }); }
     catch (e) { console.error('createCharge falhou:', e.message); throw new HttpError(502, 'N\u00e3o foi poss\u00edvel gerar o Pix agora. Tente novamente.'); }

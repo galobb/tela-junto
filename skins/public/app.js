@@ -59,11 +59,13 @@ function drawAuth() {
   const bar = $('#authbar');
   document.querySelectorAll('[data-nav=admin]').forEach((a) => (a.hidden = !(user && user.role === 'admin')));
   if (!user) { bar.replaceChildren(h('button', { class: 'btn ghost', onclick: () => openAuth('login') }, 'Entrar'), h('button', { class: 'btn acc', onclick: () => openAuth('register') }, 'Criar conta')); return; }
-  bar.replaceChildren(
+  startReminder();
+  bar.replaceChildren(...[
     h('span', { class: 'bal', id: 'bal' }, brl(user.balance)),
     h('button', { class: 'btn acc', onclick: depositModal }, '+ Depositar'),
+    user.excluded ? h('a', { class: 'chip', href: '#/rg' }, 'Autoexcluído') : null,
     h('span', { class: 'mut' }, user.username),
-    h('button', { class: 'btn ghost sm', onclick: async () => { await api('POST', '/api/logout', {}); user = null; drawAuth(); location.hash = '#/'; route(); } }, 'Sair'));
+    h('button', { class: 'btn ghost sm', onclick: async () => { await api('POST', '/api/logout', {}); user = null; drawAuth(); location.hash = '#/'; route(); } }, 'Sair')].filter(Boolean));
 }
 function setBalance(b) { user.balance = b; const el = $('#bal'); if (el) el.textContent = brl(b); }
 
@@ -118,6 +120,9 @@ async function route() {
     else if (hash === '/inventory') await pageInventory();
     else if (hash === '/fair') await pageFair();
     else if (hash === '/admin') await pageAdmin();
+    else if (hash === '/terms') pageLegal('terms');
+    else if (hash === '/privacy') pageLegal('privacy');
+    else if (hash === '/rg') await pageRg();
     else view.replaceChildren(h('h1', null, 'Página não encontrada'));
   } catch (e) { view.replaceChildren(h('p', { class: 'mut' }, e.message)); }
 }
@@ -281,6 +286,61 @@ async function pageAdmin() {
       body.append(log.length ? tbl(['Data', 'Admin', 'Ação', 'Alvo', 'Detalhe'], log.map((l) => h('tr', null, h('td', null, dt(l.created_at)), h('td', null, l.admin), h('td', null, l.action), h('td', null, l.target), h('td', null, l.detail || '')))) : empty('Nenhuma ação registrada ainda.'));
     }
   } catch (e) { body.append(empty(e.message)); }
+}
+
+
+// ---------- paginas legais e jogo responsavel ----------
+function legalBody(doc) { return doc.sections.flatMap(([t, ps]) => [h('h2', null, t), ...ps.map((x) => h('p', null, x))]); }
+function pageLegal(key) {
+  const d = LEGAL[key];
+  view.replaceChildren(h('div', { class: 'legal' }, h('h1', null, d.title), h('p', { class: 'mut' }, 'Versão ' + LEGAL.version),
+    h('div', { class: 'warn' }, 'Texto-modelo: preencha os campos [ENTRE COLCHETES] e faça revisão jurídica antes de operar.'), legalBody(d)));
+}
+const toCents = (v) => Math.round(Number(String(v).replace(',', '.')) * 100);
+const PER = { day: 'Diário (24 h)', week: 'Semanal (7 dias)', month: 'Mensal (30 dias)' };
+
+async function pageRg() {
+  const info = LEGAL.rg; const head = [h('h1', null, 'Jogo Responsável')];
+  if (!user) { view.replaceChildren(h('div', { class: 'legal' }, ...head, ...legalBody(info), h('div', { class: 'panel' }, h('p', { class: 'mut' }, 'Entre para definir limites e autoexclusão.'), h('button', { class: 'btn acc', onclick: () => openAuth('login') }, 'Entrar')))); return; }
+  const rg = await api('GET', '/api/rg');
+  const limits = h('div', { class: 'panel' }, h('h3', null, 'Limites de depósito'),
+    h('p', { class: 'mut' }, 'Reduzir um limite vale na hora. Aumentar ou remover só passa a valer após 24 horas.'));
+  for (const p of ['day', 'week', 'month']) {
+    const L = rg.limits[p]; const inp = h('input', { type: 'number', min: 10, step: 1, placeholder: 'R$' });
+    const send = async (amount) => { try { const r = await api('POST', '/api/rg/limits', { period: p, amount }); toast(r.appliedNow ? 'Limite atualizado.' : 'Mudança agendada para daqui a 24 horas.'); pageRg(); } catch (e) { toast(e.message); } };
+    limits.append(h('div', { class: 'lim' }, h('b', null, PER[p]),
+      h('div', null, h('div', null, L.amount == null ? 'Sem limite' : 'Limite: ' + brl(L.amount), ' • usado: ' + brl(rg.used[p])),
+        L.pending ? h('div', { class: 'mut' }, `Agendado: ${L.pending.amount == null ? 'remover limite' : brl(L.pending.amount)} em ${new Date(L.pending.at).toLocaleString('pt-BR')}`) : null,
+        h('div', { class: 'actions' }, inp, h('button', { class: 'btn sm acc', onclick: () => { const c = toCents(inp.value); if (!c || c < 1000) return toast('Mínimo R$ 10,00.'); send(c); } }, 'Definir'),
+          L.amount != null ? h('button', { class: 'btn sm', onclick: () => send(null) }, 'Remover') : null))));
+  }
+  const sel = h('select', null, [[1, '24 horas'], [7, '7 dias'], [30, '30 dias'], [90, '90 dias'], [180, '180 dias'], ['permanent', 'Permanente']].map(([v, t]) => h('option', { value: String(v) }, t)));
+  const ok = h('input', { type: 'checkbox' });
+  const ex = rg.exclusion;
+  const excl = h('div', { class: 'panel' }, h('h3', null, 'Autoexclusão'),
+    ex.active ? h('p', null, ex.forever ? 'Sua conta está em autoexclusão permanente.' : 'Sua conta está em autoexclusão até ' + new Date(ex.until).toLocaleString('pt-BR') + '.')
+      : [h('p', { class: 'mut' }, 'Bloqueia depósitos e aberturas de caixas pelo período escolhido. Você não poderá cancelar antes do fim. Skins no inventário continuam disponíveis.'),
+        h('div', { class: 'actions' }, sel), h('label', { class: 'chk' }, ok, 'Entendo que não poderei desfazer esta ação.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: async () => {
+          if (!ok.checked) return toast('Marque a confirmação.');
+          if (!confirm('Confirmar autoexclusão? Esta ação não pode ser desfeita antes do prazo.')) return;
+          try { const v = sel.value === 'permanent' ? 'permanent' : Number(sel.value); const r = await api('POST', '/api/rg/exclude', { days: v, confirm: true }); user = r.user; drawAuth(); toast('Autoexclusão ativada.'); pageRg(); } catch (e) { toast(e.message); } } }, 'Ativar autoexclusão'))]);
+  view.replaceChildren(h('div', { class: 'legal' }, ...head, limits, excl, ...legalBody(info)));
+}
+
+// Lembrete de tempo de sessao: a cada hora conectado.
+let reminderTimer = null;
+function startReminder() {
+  if (reminderTimer || !user) return;
+  if (!sessionStorage.getItem('t0')) sessionStorage.setItem('t0', String(Date.now()));
+  let shown = Number(sessionStorage.getItem('hours') || 0);
+  reminderTimer = setInterval(() => {
+    if (!user) return;
+    const hrs = Math.floor((Date.now() - Number(sessionStorage.getItem('t0'))) / 36e5);
+    if (hrs > shown) { shown = hrs; sessionStorage.setItem('hours', String(hrs));
+      modal(h('div', { class: 'win' }, h('h2', null, `Você está conectado há ${hrs} hora${hrs > 1 ? 's' : ''}`), h('p', { class: 'mut' }, 'Que tal uma pausa? Lembre-se: jogue só o que pode perder.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn acc', onclick: closeAll }, 'Continuar'), h('a', { class: 'btn', href: '#/rg', onclick: closeAll }, 'Definir limites')))); }
+  }, 60000);
 }
 
 // ---------- ticker ----------

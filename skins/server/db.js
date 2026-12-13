@@ -48,8 +48,21 @@ function open(file) {
   );
   CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY, admin_id INTEGER NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT, created_at INTEGER NOT NULL);
   `);
+  migrate(db);
   seed(db);
   return db;
+}
+
+// Migracoes aditivas (bancos criados antes desta versao ganham as colunas novas).
+function migrate(db) {
+  const has = (t, c) => db.prepare(`PRAGMA table_info(${t})`).all().some((r) => r.name === c);
+  const add = (t, c, def) => { if (!has(t, c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`); };
+  add('users', 'excluded_until', 'INTEGER');
+  add('users', 'excluded_forever', 'INTEGER NOT NULL DEFAULT 0');
+  add('users', 'terms_version', 'TEXT');
+  db.exec(`CREATE TABLE IF NOT EXISTS rg_limits (
+    user_id INTEGER NOT NULL REFERENCES users(id), period TEXT NOT NULL, amount INTEGER,
+    pending_amount INTEGER, pending_at INTEGER, PRIMARY KEY (user_id, period))`);
 }
 
 // Idempotente: so cria o que falta. NAO sobrescreve pesos de caixas existentes.

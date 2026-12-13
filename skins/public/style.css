@@ -64,5 +64,11 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;word-break:break-all
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:14px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:4px}
 .stat b{font-size:22px}
-select{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+select{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx)}
 td .acts{justify-content:flex-start}
+
+a.lnk,label a,.foot a{color:var(--acc);text-decoration:underline}.foot .links{margin-bottom:8px}
+.legal h2{font-size:17px;margin:22px 0 6px}.legal p{color:#c9cedd;margin:6px 0;line-height:1.55}.legal .warn{background:#ffb02022;border:1px solid #ffb02066;border-radius:12px;padding:12px;color:#ffd78a;margin:14px 0}
+.lim{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.lim .actions{margin:0}.lim input{max-width:160px}
+.chip{padding:4px 10px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;font-weight:700}
